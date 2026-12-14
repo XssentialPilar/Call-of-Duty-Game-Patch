@@ -1,4 +1,4 @@
-# How the display patch works
+# How the game patch works
 
 ## Source map
 
@@ -15,6 +15,9 @@
 | `installer/package.py` | Executable differences, PK3 resources and installer compilation |
 | `installer/setup.cpp` | Detection, translation selection, verified updates and recovery |
 | `installer/legacy.h` | Previous patch and launcher fingerprints |
+| `renderer/run.hpp` and `renderer/run_keys.hpp` | Base campaign speed state, input binding and labels |
+| `renderer/preferences.hpp` | Audio preference validation and configuration writes |
+| `installer/ModeBadge.cs` and `installer/ModeIcons.ps1` | Six icon sizes per client with mode-specific lettering |
 | `installer/CampaignBadge.cs` and `installer/icono.ps1` | Installer badge and icon sizes |
 
 ## Viewport geometry

@@ -1,12 +1,22 @@
 # Display comparison and screenshots
 
-The installer preview uses English and a sample folder containing the four supported originals. The game captures use the installed Spanish localization. Open any screenshot at full size to inspect the edges and lettering.
+The installer preview uses English and a Deluxe Edition installation with all four clients patched. The game captures use the installed Spanish localization. Open any screenshot at full size to inspect the edges and lettering.
 
 ## Installation
 
 [![Installer interface with an English language selector, four detected executables and installation controls](images/setup.png)](images/setup.png)
 
-A plus sign marks an eligible executable. The patch badge belongs to the installer. The game shortcuts keep their original artwork.
+A plus sign marks an eligible executable. The patch badge belongs to the installer. The preview shows four [OK] indicators because the patch is already installed. Restore originals is available in this state.
+
+## Game icons and controls
+
+![SP and MP badges for both games](images/modes.png)
+
+[![Campaign movement controls in Spanish](images/controls.jpg)](images/controls.jpg)
+
+The key assignments shown here are examples. See [Controls and audio](SETTINGS.md#campaign-controls) for first-run behavior.
+
+## Installer icon
 
 [![Patch icon with a brass star on an olive shield](images/icon.png)](images/Display.ico)
 

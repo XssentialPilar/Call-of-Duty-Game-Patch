@@ -32,6 +32,20 @@ The patch archives `cd_width`, `cd_height`, `cd_aspect` and `cd_full`. The aspec
 
 If an old setting returns, check shortcut arguments and remove conflicting display overrides from a backed-up copy of your own startup script. Confirm that the game can write its configuration, apply the new mode, exit normally and reopen the same client.
 
+## Campaign controls
+
+In the original game, open **Options → Controls → Move**. Select Run for a held key or Toggle Run to switch running on and off with successive presses. On first initialization, Shift is assigned only if it is free and no hold key is already set. Hover over a binding and press Delete to clear it. Existing aim bindings remain separate.
+
+The campaign uses a 40% increase over the current movement speed. In a Burnville test the speed setting changed from 190 to 266 and returned to 190. United Offensive retains its native movement behavior. The patch does not add running to multiplayer.
+
+## Sound preferences
+
+Open **Options → System → Sound**, choose the provider and sample rate, apply, then exit normally. The patch stores the requested values in `cd_provider` and `cd_rate`. A device may fall back to another backend. Check the active provider before diagnosing a mismatch. The patch cannot add hardware support for EAX.
+
+## Exclusive fullscreen
+
+With fullscreen enabled, the game keeps its native exclusive display mode. Alt+Tab is passed to Windows. The game minimizes on focus loss without activating itself. Automated tests cover the window messages for all four clients. The isolated desktop rejected exclusive mode switching, so switching out and back on a live display remains unverified.
+
 ## Interface and movies
 
 Wide scenes retain vertical coverage. Tall scenes retain horizontal coverage. Text and interactive elements stay proportional. The menu uses softened side artwork where the original background cannot fill the screen. Movies keep their source framing. Narrow footage can have black margins. An entirely black picture with audible playback is a separate issue.

@@ -34,6 +34,7 @@ def run(script, *params):
 run(installer/"package.py", "--icons")
 run(renderer/"compilar.py")
 run(renderer/"verificar.py")
+run(renderer/"window_test.py")
 for binary in (renderer/"obj").glob("CoD*/CoD*.exe"):
     shutil.copyfile(binary, renderer/"Juego"/binary.name)
 subprocess.run(["i686-w64-mingw32-clang++", "-std=c++17", "-static", "prueba_modos.cpp",
@@ -43,6 +44,9 @@ run(renderer/"capas.py")
 run(renderer/"menus12.py")
 run(installer/"package.py")
 run(installer/"test.py")
-for name in ("CoD1_Display_Setup.exe", "CoD1_Display_Setup.exe.sha256"):
+for name in ("Call_of_Duty_Game_Patch_Setup.exe", "Call_of_Duty_Game_Patch_Setup.exe.sha256"):
     shutil.copyfile(installer/name, out/name)
+shutil.copyfile(installer/"modes.png", out/"modes.png")
+for icon in installer.glob("*.mode.ico"):
+    shutil.copyfile(icon,out/icon.name)
 print("Verified installer written to", out)

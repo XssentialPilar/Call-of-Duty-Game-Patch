@@ -6,6 +6,33 @@ using Get=const int*(__cdecl*)(Str,Str,int);
 using Command=void(__cdecl*)(Str,void(__cdecl*)());
 static void set(Str k,Str v){reinterpret_cast<Set>(CVSET)(k,v,1);}
 static int value(Str k,int flags=0){return reinterpret_cast<Get>(CVGET)(k,"0",flags)[8];}
+#ifdef UI_VM
+// Dispatch only within the game UI. No desktop input or system shortcuts.
+static void uiEvent(int event,int first,int second){
+ int vm=*reinterpret_cast<volatile int*>(UI_VM);
+ if(!vm)return;
+ asm volatile("pushl %3; pushl %2; pushl %1; call *%4; addl $12, %%esp"
+    :"+a"(vm):"r"(event),"r"(first),"r"(second),"r"(UI_DISPATCH):"memory","cc","ecx","edx");
+}
+#if BASE_SP
+static bool runKey(int key);
+#endif
+static void unassign(){
+ if(value("cd_hover")!=1)return;
+ uiEvent(3,13,1);uiEvent(3,13,0);
+ uiEvent(3,127,1);uiEvent(3,127,0);
+}
+API void __cdecl ControlKey(int event,int key,int down){
+#if BASE_SP
+ if(event==3 && down && runKey(key))return;
+#endif
+ if(event==3 && key==162 && down && value("cd_hover")==1){
+  unassign();
+  return;
+ }
+ uiEvent(event,key,down);
+}
+#endif
 static char* number(char* p,int v){
  if(v>=10)p=number(p,v/10);
  *p++=char('0'+v%10);*p=0;return p;
@@ -122,6 +149,12 @@ static void apply(){
  dimensions(m);
  options(true);
 }
+#ifdef UI_VM
+#include "preferences.hpp"
+#if BASE_SP
+#include "run_keys.hpp"
+#endif
+#endif
 static void languages(){
  static const Str ids[]={"english","french","german","italian","spanish","british","russian","polish","korean","taiwanese","japanese","chinese","thai"};
  for(int i=0;i<13;i++){
@@ -163,6 +196,21 @@ API void __cdecl DisplayStart(int arg){
  if(arena>768)arena=768; // Keep room for assets and the GL driver in the 32-bit process.
  if(value("com_hunkMegs")<arena)put("com_hunkMegs",arena);
  auto cmd=reinterpret_cast<Command>(ADDCMD);
+#ifdef UI_VM
+#if BASE_SP
+ initRunning(cmd);
+#else
+ set("cd_runLang","-1");
+ cmd("cd_keys",+[](){});
+#endif
+ cmd("cd_unassign",unassign);
+ cmd("cd_keep",keepSettings);cmd("cd_sound_open",soundOpen);
+ cmd("cd_sound_apply",soundApply);cmd("cd_forget",forgetSettings);
+ restoreSound();
+#if EXPANSION
+ set("win_allowalttab","1");
+#endif
+#endif
  cmd("cd_open",video::open);cmd("cd_changed",changed);cmd("cd_list",list);cmd("cd_next",next);
  cmd("cd_apply",apply);cmd("cd_languages",languages);
  // Explicit command-line overrides retain priority over the recommended defaults.

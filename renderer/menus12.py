@@ -81,12 +81,105 @@ def graphics(s):
  for i,label in enumerate('ENGLISH FRENCH GERMAN ITALIAN SPANISH BRITISH RUSSIAN POLISH KOREAN TAIWANESE JAPANESE CHINESE THAI'.split()):
   s+=button('language'+str(i),46+18*i,'text "@MENU_'+label+'"',f'setCvar ui_language "{i}"; uiScript verifyLanguage; open language_restart_popmenu;',f'cvarTest "cd_lang{i}" showCvar {{ "1" }}')
  return s+button('done',295,'text "@MENU_BACK"','close cd_languages;')+'}\n}\n'
+def movement(s):
+ # Fit 21 controls in the original space above keyBindStatus (y=324).
+ pos=s.rindex('itemDef',0,s.index('cvar "+leanleft"'))
+ template=s[s.rindex('itemDef',0,s.index('cvar "+moveright"')):pos]
+ assert template.count('ITEM_TYPE_BIND')==1 and '+speed' not in s
+ pat=r'rect\s+5\s+(\d+)\s+OPTIONS_CONTROL_SIZE'
+ def place(m):
+  index=(int(m[1])-40)//15
+  return f'rect 5 {39+13.5*(index+2*(index>=4)):g} 350 12.5'
+ row=re.sub(pat,'rect 5 ROW_Y 350 12.5',template)
+ names=['Run','Courir','Rennen','Corri','Correr','Run','Бег','Bieg','달리기','奔跑','走る','奔跑','วิ่ง']
+ toggles=['Toggle run','Course auto.','Rennen umschalten','Alterna corsa','Alternar correr','Toggle run','Перекл. бег','Przełącz bieg','달리기 전환','切換奔跑','走る切替','切换奔跑','สลับการวิ่ง']
+ rows=[]
+ for slot,y,captions in [(1,'93',names),(2,'106.5',toggles)]:
+  item=row.replace('ROW_Y',y).replace('ITEM_TYPE_BIND','ITEM_TYPE_BUTTON').replace('cvar "+moveright"','')
+  item=item.replace('show keyBindStatus',f'setCvar cd_hover "{slot+1}"; show keyBindStatus').replace('hide keyBindStatus','setCvar cd_hover "0"; hide keyBindStatus')
+  item=item.replace('play "mouse_click";',f'play "mouse_click"; setCvar cd_capture "{slot}"; exec "cd_keys";')
+  for i,label in enumerate(captions):
+   enc={6:'cp1251',7:'cp1250',8:'cp949',9:'cp950',10:'cp932',11:'gbk',12:'cp874'}.get(i,'cp1252')
+   title=(label+':  ').encode(enc).decode('latin1')
+   rows.append(re.sub(r'text\s+"[^"]+"',lambda m:f'text "{title}"\ncvarTest "cd_runLang" showCvar {{ "{i}" }}',item))
+  rows.append(f"""itemDef {{
+ name runKey{slot}
+ rect 178 {y} 172 12.5
+ type 1
+ cvar "cd_key{slot}"
+ textalignx 0
+ textaligny OPTIONS_CONTROL_YALIGN
+ textscale OPTIONS_CONTROL_TXTSCALE
+ forecolor OPTIONS_CONTROL_FORECOLOR
+ visible 1
+ cvarTest "cd_runLang" hideCvar {{ "-1" }}
+ decoration
+ }}
+ """)
+ s=re.sub(pat,place,s[:pos])+''.join(rows)+re.sub(pat,place,s[pos:])
+ return s.replace('uiScript loadControls','setCvar cd_capture "0"; exec "cd_keys"; uiScript loadControls')
+def controls(s):
+ # Only a binding under the pointer enables Delete. Always disarm on exit.
+ def mark(m):
+  item=m[0]
+  if 'ITEM_TYPE_BIND' not in item:return item
+  for event,state in [('mouseEnter',1),('mouseExit',0)]:
+   script=f' setCvar cd_hover "{state}"; '
+   item,n=re.subn(r'(?i)('+event+r'\s*\{)',lambda t:t[1]+script,item,count=1)
+   if not n:
+    end=item.rindex('}')
+    item=item[:end]+event+' {'+script+'}\n'+item[end:]
+  return item
+ s=re.sub(r'(?is)itemDef\s*\{(?:[^{}]|\{[^{}]*\})*\}',mark,s)
+ assert s.count('setCvar cd_hover "1"')==s.count('ITEM_TYPE_BIND')
+ s=re.sub(r'(?i)(onOpen\s*\{)',r'\1 setCvar cd_hover "0"; ',s,count=1)
+ if re.search(r'(?i)onClose\s*\{',s):
+  return re.sub(r'(?i)(onClose\s*\{)',r'\1 setCvar cd_hover "0"; ',s,count=1)
+ return re.sub(r'(?i)onOpen',r'onClose { setCvar cd_hover "0"; setCvar cd_capture "0"; }\nonOpen',s,count=1)
+def sound_panel(s):
+ s,n=re.subn(r'(?i)exec\s+"setfromcvar ui_mss_khz\s+mss_khz";\s*exec\s+"setfromcvar ui_mss_3d_provider\s+mss_3d_provider";','exec "cd_sound_open";',s)
+ assert n==1
+ # The upper row holds the requested device. Show the real backend below
+ # it only if the audio library had to fall back to a different provider.
+ index=s.rindex('}')
+ index=s.rindex('}',0,index)
+ return s[:index]+"""itemDef {
+ name audioFallback
+ rect 5 181 350 18
+ type 1
+ cvar "cd_backend"
+ textalign ITEM_ALIGN_LEFT
+ textalignx 120
+ textaligny 11
+ textscale .21
+ forecolor 1 .84 .45 1
+ visible 1
+ cvarTest "cd_fallback" showCvar { "1" }
+ decoration
+ }
+ """+s[index:]
 def build(folder):
  menus={}
+ for path in ['ui/options_move.menu','ui/options_look.menu','ui/options_misc.menu','ui/options_shoot.menu','ui_mp/options_multi.menu','ui_mp/options_shoot.menu']:
+  s=get(folder,path)
+  if not s:continue
+  if folder=='main' and path=='ui/options_move.menu':s=movement(s)
+  menus[path]=controls(s).encode('latin1')
+ for path in ['ui/options_sound.menu','ui/snd_restart.menu','ui/options_graphics_defaults.menu']:
+  s=get(folder,path) or (get('main',path) if folder=='uo' else None)
+  if not s:continue
+  if path.endswith('options_sound.menu'):s=sound_panel(s)
+  elif path.endswith('snd_restart.menu'):
+   s,n=re.subn(r'(?i)exec\s+"setfromcvar mss_khz\s+ui_mss_khz";\s*exec\s+"setfromcvar mss_3d_provider\s+ui_mss_3d_provider";','exec "cd_sound_apply";',s)
+   assert n==1
+   s=s.replace('exec "snd_restart"','exec "snd_restart"; exec "cd_sound_open";')
+  else:s=s.replace('exec "setRecommended"','exec "cd_forget"; exec "setRecommended"')
+  menus[path]=s.encode('latin1')
  for f in ['ui/options.menu','ui_mp/options.menu','ui_mp/spanish/options.menu','ui/vid_restart.menu','ui_mp/vid_restart.menu','ui/options_graphics.menu']:
   s=get(folder,f) or (get('main',f) if folder=='uo' else None)
   if not s:continue
-  if f.endswith('/options.menu'):s=addoptions(s)
+  if f.endswith('/options.menu'):
+   s=re.sub(r'(?i)(onClose\s*\{)',r'\1 exec "cd_keep"; ',addoptions(s),count=1)
   elif f.endswith('/vid_restart.menu'):s=re.sub(r'exec\s+"setfromcvar r_mode\s+ui_r_mode";','exec "cd_apply";',s,flags=re.I)
   else:s=graphics(s)
   menus[f]=s.encode('latin1')

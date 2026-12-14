@@ -2,6 +2,8 @@
 
 The build reads a local game installation and assembles a new installer in an isolated output directory. It does not install the patch into the input directory. Use a fresh checkout and a clean game installation for a release build.
 
+The build runs `renderer/window_test.py` against the four linked window procedures. It checks Alt+Tab, ordinary Tab, activation and minimization using simulated Windows calls. For a live check, enable exclusive fullscreen, switch to a second application, switch back and verify that input and resolution recover.
+
 ## Requirements
 
 | Component | Purpose |
@@ -44,8 +46,8 @@ Use the Python interpreter directly to avoid changing the machine's script execu
 
 ## Output
 
-- `out/CoD1_Display_Setup.exe` is the release installer.
-- `out/CoD1_Display_Setup.exe.sha256` is its checksum.
+- `out/Call_of_Duty_Game_Patch_Setup.exe` is the release installer.
+- `out/Call_of_Duty_Game_Patch_Setup.exe.sha256` is its checksum.
 - `out/build-*/` contains disposable build inputs, test binaries, generated headers, patched client executables and interface archives. Keep the entire staging directory private.
 
 A failed build can leave a previous successful installer at the top of `out`. Check the exit status before taking any files. Archive metadata and toolchain timestamps can change the installer checksum between builds. Compare the generated client hashes in `renderer/pruebas.json` inside the staging directory when investigating differences.

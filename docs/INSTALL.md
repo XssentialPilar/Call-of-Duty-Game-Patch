@@ -2,7 +2,7 @@
 
 ## Supported originals
 
-The stock files below are the inputs used to build version 1.3.0. A modified executable can display the same product version and still differ internally. The installer checks SHA-256 values before choosing a patch.
+The stock files below are the inputs used to build version 1.6.0. A modified executable can display the same product version and still differ internally. The installer checks SHA-256 values before choosing a patch.
 
 | Executable | Required original SHA-256 |
 | --- | --- |
@@ -16,12 +16,12 @@ The base game requires the `main` directory. United Offensive requires `uo` and 
 ## Before installation
 
 1. Close all game clients. Keep a separate copy of saved games, configuration files and third-party modifications.
-2. Download the installer and its `.sha256` companion from the [same release](https://github.com/XssentialPilar/CoD1-Display-Patch/releases/tag/v1.3.0).
+2. Download the installer and its `.sha256` companion from the [same release](https://github.com/XssentialPilar/Call-of-Duty-Game-Patch/releases/tag/v1.6.0).
 3. In PowerShell, open the download folder and run the following check on a system with `Get-FileHash`.
 
 ```powershell
-$expected = (Get-Content -LiteralPath .\CoD1_Display_Setup.exe.sha256 -Raw).Split(' ')[0]
-$actual = (Get-FileHash -LiteralPath .\CoD1_Display_Setup.exe -Algorithm SHA256).Hash
+$expected = (Get-Content -LiteralPath .\Call_of_Duty_Game_Patch_Setup.exe.sha256 -Raw).Split(' ')[0]
+$actual = (Get-FileHash -LiteralPath .\Call_of_Duty_Game_Patch_Setup.exe -Algorithm SHA256).Hash
 if ($expected -ne $actual) { throw 'Installer checksum mismatch' }
 ```
 
@@ -40,7 +40,7 @@ Run the installer and approve elevation if Windows asks. Select the directory co
 
 Select **Install Patch** and confirm the destination. Keep using the normal shortcuts. The patch replaces recognized executables under their existing names. Shortcuts that specifically point to a retired `Display - …` launcher need to be redirected to the normal game executable.
 
-Upgrades from known 1.1 and 1.2 builds require the corresponding verified originals. During migration, old `.exe.cod1-original` files move into `backup-og-exe`. Only recognized legacy launchers are eligible for removal. Keep older backups in place until the upgrade succeeds.
+Upgrades from recognized 1.1 through 1.5 patch builds require the corresponding verified originals. During migration, old `.exe.cod1-original` files move into `backup-og-exe`. Only recognized legacy launchers are eligible for removal. Keep older backups in place until the upgrade succeeds.
 
 ## What changes on disk
 

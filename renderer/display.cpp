@@ -20,6 +20,25 @@ static inline float angle(float t){
 }
 #define API extern "C" __declspec(dllexport)
 #include "video.hpp"
+// Preserve the engine's exclusive display mode and its activation path.
+// Pass system Tab directly to Windows, without queuing a gameplay key.
+API int __stdcall GameWindow(void* window,unsigned msg,unsigned wp,int lp){
+    using Proc=int(__stdcall*)(void*,unsigned,unsigned,int);
+    if((msg==0x104 || msg==0x105) && wp==9 && (lp & (1<<29)))
+        return (*reinterpret_cast<Proc*>(WIN_DEFAULT))(window,msg,wp,lp);
+    int result=(*reinterpret_cast<Proc*>(GAME_PROC))(window,msg,wp,lp);
+    if(msg==6 && wp==0){ // WM_ACTIVATE, WA_INACTIVE, not already minimized
+        using WindowFn=int(__stdcall*)(void*,int);
+        unsigned style=(*reinterpret_cast<WindowFn*>(WIN_STYLE))(window,-16);
+        // WS_VISIBLE + WS_SYSMENU are specific to the exclusive window.
+        if((style & 0x30080000u)==0x10080000u)
+            (*reinterpret_cast<WindowFn*>(WIN_SHOW))(window,7); // SW_SHOWMINNOACTIVE
+    }
+    return result;
+}
+#if BASE_SP
+#include "run.hpp"
+#endif
 using Scene=void(__cdecl*)(Ref*);
 API void __cdecl ViewScene(Ref* r){
     const auto orig=reinterpret_cast<Scene>(SCENE);

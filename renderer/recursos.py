@@ -1,7 +1,7 @@
 """Keep the localized game resources and replace just the icon group."""
 import struct
 from pathlib import Path
-def resources(pe,exp,rva):
+def resources(pe,k,rva):
  tree={}
  for kind in pe.DIRECTORY_ENTRY_RESOURCE.entries:
   for name in kind.directory.entries:
@@ -10,7 +10,7 @@ def resources(pe,exp,rva):
     if kind.id==14:group=name.id;lang=language.id
     if kind.id not in (3,14):
      tree.setdefault(kind.id,{}).setdefault(name.id,{})[language.id]=(pe.get_data(desc.OffsetToData,desc.Size),desc.CodePage)
- ico=(Path(__file__).resolve().parent.parent/'installer'/('CoDUOSP.exe.ico' if exp else 'CoDSP.exe.ico')).read_bytes()
+ ico=(Path(__file__).resolve().parent.parent/'installer'/(k+'.mode.ico')).read_bytes()
  assert struct.unpack_from('<HHH',ico)==(0,1,6)
  g=ico[:6]
  for i in range(6):

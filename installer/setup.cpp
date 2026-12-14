@@ -54,7 +54,7 @@ static int detect(){
   if(!plain(p,true))continue;
   auto& k=builds[i];path(p,k.name);Buf a;
   if(!a.read(p))continue;
-  if((a.n==k.before&&a.match(k.old))||a.match(previous[i])||a.match(prior[i]))flags|=1<<i;
+  if((a.n==k.before&&a.match(k.old))||a.match(v15[i])||a.match(v14[i])||a.match(v13[i])||a.match(previous[i])||a.match(prior[i]))flags|=1<<i;
   else if(a.n==k.after&&a.match(k.now))flags|=16<<i;
   else flags|=256<<i;
  }
@@ -64,10 +64,10 @@ struct Entry{
  Path file,bak,tmp,hold;
  bool was,staged,moved,published,remove;
  BYTE sum[32];
- bool plan(S rel,bool undo,const BYTE* before=nullptr,const BYTE* after=nullptr,bool reuse=false){
+ bool plan(S rel,bool undo,const BYTE* before=nullptr,const BYTE* after=nullptr,bool reuse=false,bool organized=false){
   path(file,rel);lstrcpy(problem,file);
   wsprintf(bak,L"%s.cod1-original",file);
-  if(before&&!reuse){
+  if(before&&(!reuse||organized)){
    if(!undo && exists(bak))return false;
    wsprintf(bak,L"%s\\backup-og-exe\\%s",root,rel);
   }
@@ -125,11 +125,12 @@ static bool extra(S rel,bool undo,int pkg,bool upgrade){
  return !exists(backup.hold)&&backup.stage(record.b,record.n);
 }
 static bool prepare(int bits,bool undo){
- int legacy=0,oldLaunch=0;
+ int organized=0,legacy=0,oldLaunch=0;
  for(int i=0;i<4;i++)if(!undo&&(bits&(1<<i))){
   Path p;path(p,builds[i].name);Buf current;
   if(!current.read(p))return false;
-  if(current.match(prior[i]))oldLaunch|=1<<i;
+  if(current.match(v15[i])||current.match(v14[i])||current.match(v13[i]))organized|=1<<i;
+  else if(current.match(prior[i]))oldLaunch|=1<<i;
   else if(!current.match(previous[i]))continue;
   legacy|=1<<i;
   Path rel;wsprintf(rel,L"Display - %s",builds[i].name);path(p,rel);
@@ -143,7 +144,7 @@ static bool prepare(int bits,bool undo){
  for(int i=0;i<4;i++)if(bits&(1<<i)){
   const auto& k=builds[i];Entry& e=jobs[count++];
   bool upgrade=(legacy&(1<<i))!=0;
-  if(!e.plan(k.name,undo,k.old,k.now,upgrade))return false;
+  if(!e.plan(k.name,undo,k.old,k.now,upgrade,(organized&(1<<i))!=0))return false;
   if(undo)continue;
   Buf orig,out;
   if(!orig.read(upgrade?e.bak:e.file)||orig.n!=k.before||!orig.match(k.old)||!out.alloc(k.after))return false;
@@ -158,7 +159,7 @@ static bool prepare(int bits,bool undo){
   }
   if(!out.match(k.now)||!e.stage(out.b,out.n))return false;
   if(!upgrade)lstrcpy(e.hold,e.bak);
-  else{
+  else if(!(organized&(1<<i))){
    // Migrate verified originals with the same rollback journal as the patch.
    Entry& move=jobs[count++];
    lstrcpy(move.file,e.bak);
@@ -265,7 +266,7 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
   SelectObject(mem,old);DeleteDC(mem);
   SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(31,32,24));SelectObject(dc,title);
   TextOut(dc,28,24,L"CALL OF DUTY",12);SelectObject(dc,bold);
-  S line=L"DISPLAY PATCH    /    2003   +   UNITED OFFENSIVE";TextOut(dc,31,79,line,lstrlen(line));
+  S line=L"GAME PATCH    /    2003   +   UNITED OFFENSIVE";TextOut(dc,31,79,line,lstrlen(line));
   RECT r={0,180,740,184};auto brass=CreateSolidBrush(RGB(167,135,72));FillRect(dc,&r,brass);DeleteObject(brass);
   DrawIconEx(dc,29,202,LoadIcon(app,MAKEINTRESOURCE(1)),32,32,0,nullptr,DI_NORMAL);
   DrawIconEx(dc,71,202,LoadIcon(app,MAKEINTRESOURCE(2)),32,32,0,nullptr,DI_NORMAL);
@@ -299,13 +300,20 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(bits&&MessageBox(h,text,undo?t.restore:t.install,MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES){
      SetCursor(LoadCursor(nullptr,IDC_WAIT));
      bool success=apply(bits,undo);refresh();
+     if(success){
+      for(int i=0;i<4;i++)if(bits&(1<<i)){
+       Path file;path(file,builds[i].name);
+       SHChangeNotify(SHCNE_UPDATEITEM,SHCNF_PATHW|SHCNF_FLUSHNOWAIT,file,nullptr);
+      }
+      SHChangeNotify(SHCNE_UPDATEDIR,SHCNF_PATHW|SHCNF_FLUSHNOWAIT,root,nullptr);
+     }
      SetCursor(LoadCursor(nullptr,IDC_ARROW));
      lstrcpy(text,success?t.ok:t.error);
      if(success&&!undo)for(int i=0;i<4;i++)if(bits&(1<<i)){
       lstrcat(text,L"\n\n   >   ");lstrcat(text,builds[i].name);
      }
      if(!success){lstrcat(text,L"\n\n");lstrcat(text,problem);}
-     MessageBox(h,text,L"CoD1 Display",success?MB_ICONINFORMATION:MB_ICONERROR);
+     MessageBox(h,text,L"Call of Duty Game Patch",success?MB_ICONINFORMATION:MB_ICONERROR);
     }break;
    }
    case 6:DestroyWindow(h);break;
@@ -329,11 +337,11 @@ extern "C" void WINAPI WinMainCRTStartup(){
  }
 #endif
  paper=CreateSolidBrush(RGB(245,243,235));map=LoadBitmap(app,MAKEINTRESOURCE(10));
- WNDCLASS wc={};wc.hInstance=app;wc.lpfnWndProc=proc;wc.lpszClassName=L"CoDDisplaySetup";wc.hIcon=LoadIcon(app,MAKEINTRESOURCE(1));wc.hCursor=LoadCursor(nullptr,IDC_ARROW);
+ WNDCLASS wc={};wc.hInstance=app;wc.lpfnWndProc=proc;wc.lpszClassName=L"CoDGamePatchSetup";wc.hIcon=LoadIcon(app,MAKEINTRESOURCE(1));wc.hCursor=LoadCursor(nullptr,IDC_ARROW);
  RegisterClass(&wc);DWORD style=WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN;
  RECT r={0,0,740,474};AdjustWindowRect(&r,style,FALSE);
  int width=r.right-r.left,height=r.bottom-r.top;
- win=CreateWindow(wc.lpszClassName,L"Call of Duty   •   Display Patch  1.3",style,(GetSystemMetrics(0)-width)/2,(GetSystemMetrics(1)-height)/2,width,height,nullptr,nullptr,app,nullptr);
+ win=CreateWindow(wc.lpszClassName,L"Call of Duty   •   Game Patch  1.6",style,(GetSystemMetrics(0)-width)/2,(GetSystemMetrics(1)-height)/2,width,height,nullptr,nullptr,app,nullptr);
  font=face(15,400,L"Tahoma");bold=face(15,700,L"Tahoma");title=face(43,800,L"Georgia");
  lang=ctrl(L"BUTTON",L"",503,202,207,32,1,WS_TABSTOP,font);
  idx=1;

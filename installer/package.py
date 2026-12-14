@@ -9,13 +9,15 @@ sha=lambda b:hashlib.sha256(b).hexdigest()
 def digest(data):return '{'+','.join(map(str,hashlib.sha256(data).digest()))+'}'
 for k,ico in [('CoDSP.exe','call_of_duty_1.ico'),('CoDUOSP.exe','united_offensive.ico')]:
  Path(k+'.ico').write_bytes((base/ico).read_bytes())
-if '--icons' in sys.argv:sys.exit(0)
+if '--icons' in sys.argv:
+ subprocess.run(['pwsh.exe','-NoProfile','-NonInteractive','-File','ModeIcons.ps1'],check=True)
+ sys.exit(0)
 expected=json.loads(Path('../renderer/pruebas.json').read_text())['sha']
 for p in (base/'main').glob('*.pk3'):
  with zipfile.ZipFile(p) as z:
   if 'levelshots/deadscreen/american.jpg' in z.namelist():
    Path('american.jpg').write_bytes(z.read('levelshots/deadscreen/american.jpg'))
-subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',r"""Add-Type -AssemblyName System.Drawing
+subprocess.run(['pwsh.exe','-NoProfile','-NonInteractive','-Command',r"""Add-Type -AssemblyName System.Drawing
 $im=[Drawing.Image]::FromFile((Resolve-Path american.jpg).Path)
 $im.Save((Join-Path $PWD 'map.bmp'),[Drawing.Imaging.ImageFormat]::Bmp)
 $im.Dispose()"""],check=True)
@@ -62,7 +64,7 @@ run(['i686-w64-mingw32-windres','setup.rc','-O','coff','-o','res.o'])
 for test in [True,False]:
  Path('setup.manifest').write_text(manifest.replace('requireAdministrator','asInvoker') if test else manifest)
  run(['i686-w64-mingw32-windres','setup.rc','-O','coff','-o','res.o'])
- out='test.exe' if test else 'CoD1_Display_Setup.exe'
+ out='test.exe' if test else 'Call_of_Duty_Game_Patch_Setup.exe'
  run(['i686-w64-mingw32-clang++','-DTEST' if test else '-DNDEBUG','-Os','-march=i686','-mno-sse','-ffreestanding','-fno-exceptions','-fno-rtti','-fno-stack-protector','-mno-stack-arg-probe','-Wall','-Wextra','-nostdlib','-s','-Wl,--subsystem,windows:5.01','-Wl,--major-os-version=5','-Wl,--minor-os-version=1','-Wl,-e,_WinMainCRTStartup@0','-Xlinker','--stack=2097152,262144','setup.cpp','res.o','-lkernel32','-luser32','-lgdi32','-lshell32','-lole32','-lcomctl32','-o',out])
  pe=pefile.PE(out)
  h=pe.OPTIONAL_HEADER
