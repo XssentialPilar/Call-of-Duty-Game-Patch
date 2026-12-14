@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/icon.png" width="112" alt="Display Patch icon"></p>
+<p align="center"><img src="docs/images/icon.png" width="252" alt="Display Patch icon"></p>
 
 # Call of Duty Display Patch
 
