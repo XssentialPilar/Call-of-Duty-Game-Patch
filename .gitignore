@@ -1,0 +1,16 @@
+/out/
+__pycache__/
+*.exe
+*.dll
+*.pk3
+*.diff
+*.log
+*.cfg
+*.bmp
+*.o
+*.cod1-original
+*.pyc
+/renderer/obj/
+/renderer/Juego/
+/renderer/pruebas.json
+/.venv/
