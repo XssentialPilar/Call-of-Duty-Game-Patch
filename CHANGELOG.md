@@ -4,7 +4,7 @@
 
 **Windows x86 · Call of Duty (2003) 1.5 and United Offensive 1.51**
 
-[Download 1.7.0](https://github.com/XssentialPilar/Call-of-Duty-Game-Patch/releases/tag/v1.7.0) · [Training screenshot](docs/images/training-ps3.jpg)
+[Download 1.7.0](https://github.com/XssentialPilar/Call-of-Duty-Game-Patch/releases/tag/v1.7.0) · [Full patch screenshots](docs/GALLERY.md#full-size-captures)
 
 This release brings controller support to both games. It includes the previous widescreen, HUD, movie playback, campaign running and sound updates.
 

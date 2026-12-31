@@ -2,11 +2,20 @@
 
 The installer preview uses English and a Deluxe Edition installation with four clients eligible for installation or upgrade. The game captures use the installed Spanish localization. Open any screenshot at full size to inspect the edges and lettering.
 
-## New in 1.7.0
+## Full-size captures
 
-[Training with DualShock 3 prompts · 1280 × 800](images/training-ps3.jpg) · [Controller guide](CONTROLLERS.md)
+The [project overview](../README.md#what-the-patch-includes) uses six illustrated previews. Open the original screenshots below to see the full frame without the artwork or contrast adjustments.
 
-The large instructions and the stance hints beside the compass use the same buttons. This in-game capture uses scripted training cues in an isolated copy of the game.
+| Feature | In the game |
+| --- | --- |
+| Widescreen and ultrawide | [Bastogne at 1920 × 810](images/bastogne-wide.jpg) · [Multiplayer HUD](images/ultrawide.jpg) |
+| Video and movies | [British campaign film](images/british-intro.jpg) · [Resolution list](images/resolutions.jpg) |
+| Keyboard and gamepad | [Running at Brécourt](images/run.jpg) · [DualShock 3 stance prompts](images/training-ps3.jpg) |
+| Sound and preferences | [Sample rate and audio provider](images/sound.jpg) · [Graphics settings](images/graphics.jpg) |
+| Languages and shortcuts | [Brécourt in Spanish](images/brecourt-es.jpg) · [Installed languages](images/language.jpg) · [Client icons](images/modes.png) |
+| Installation and recovery | [Setup with four eligible clients](images/setup.png) · [Restore instructions](INSTALL.md#restore) |
+
+The Brécourt capture shows the original campaign with Run held. The game reported a speed of 266 during the run and returned to 190 on release. In training, the large instructions and the stance hints beside the compass use the same buttons. This capture uses scripted cues in an isolated copy of the game. See the [controller guide](CONTROLLERS.md) for the three layouts.
 
 ## Installation
 

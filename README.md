@@ -8,14 +8,40 @@ Play **Call of Duty (2003) 1.5** and **United Offensive 1.51** on Windows at you
 
 ## What the patch includes
 
-| Feature | In the game |
-| --- | --- |
-| Widescreen and ultrawide | See more of the scene horizontally on wide displays while keeping the original vertical view. Menus, the compass and the status panels retain their proportions. |
-| Video and movies | Match the desktop automatically or choose 4:3, 16:9 or 16:10. Browse resolutions from largest to smallest. Movies keep their original framing. |
-| Keyboard and gamepad | Keep existing bindings or play with a controller. The original campaign also offers separate keys for holding or toggling Run. |
-| Sound and preferences | Each client remembers its applied video settings, requested sound provider, sample rate and controller preferences. |
-| Languages and shortcuts | Setup offers 12 languages. The game lists installed language packs. Separate SP and MP icons identify the four clients. |
-| Installation and recovery | Keep your usual shortcuts. Setup checks the executables, saves verified originals and can restore them from the same installer. |
+Open any preview for the full, uncropped screenshot.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/images/bastogne-wide.jpg"><img width="100%" src="docs/images/features/widescreen.jpg" alt="Bastogne at 1920 × 810 with the full compass and status panel visible"></a>
+<br>Wide displays show more of the scene on both sides. The vertical view stays intact, and the menus and HUD keep their proportions.
+</td>
+<td width="50%" valign="top">
+<a href="docs/images/british-intro.jpg"><img width="100%" src="docs/images/features/movies.jpg" alt="Video playback with the original framing of the British campaign film"></a>
+<br>Match your desktop or choose 4:3, 16:9 or 16:10. Resolutions appear from largest to smallest. Movies keep their original framing.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/images/training-ps3.jpg"><img width="100%" src="docs/images/features/controls.jpg" alt="Keyboard and gamepad support with DualShock 3 prompts in training"></a>
+<br>Keep your keyboard bindings or use a controller with live button prompts. In the original campaign, hold a key to run or toggle running on and off.
+</td>
+<td width="50%" valign="top">
+<a href="docs/images/sound.jpg"><img width="100%" src="docs/images/features/sound.jpg" alt="Sound settings showing 44 kHz and the selected audio provider"></a>
+<br>Each client remembers your video and controller settings, preferred sound provider and sample rate.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/images/brecourt-es.jpg"><img width="100%" src="docs/images/features/languages.jpg" alt="Brécourt mission title in Spanish alongside the four SP and MP icons"></a>
+<br>Setup offers 12 languages. The game lists installed language packs. SP and MP badges distinguish campaign from multiplayer in both games.
+</td>
+<td width="50%" valign="top">
+<a href="docs/images/setup.png"><img width="100%" src="docs/images/features/recovery.jpg" alt="Setup showing four eligible clients and the option to restore originals"></a>
+<br>Setup checks the game files and backs up verified originals. Keep using your shortcuts and reopen the installer to restore the original files.
+</td>
+</tr>
+</table>
 
 ## New in 1.7.0
 
@@ -23,7 +49,7 @@ Open **Options → Controls → Gamepad** to choose **Default**, **Tactical** or
 
 Supported hints can switch between keyboard labels and controller icons while they are on screen. Automatic detection selects the artwork, and you can choose from **17 icon profiles** if an adapter reports a different model. If a remapper keeps bringing back keyboard labels, choose **Always show icons**.
 
-[See the new training prompts](docs/images/training-ps3.jpg) · [Controller guide and button layouts](docs/CONTROLLERS.md) · [Display, sound and keyboard settings](docs/SETTINGS.md)
+[Campaign running](docs/SETTINGS.md#campaign-controls) · [Controller guide and button layouts](docs/CONTROLLERS.md) · [Display, sound and keyboard settings](docs/SETTINGS.md)
 
 ## Install or upgrade
 
