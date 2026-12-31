@@ -1,4 +1,4 @@
-# Display and language settings
+# Display, controls, sound and language settings
 
 ## Choose a resolution
 
@@ -31,6 +31,10 @@ Windows can redirect writes for legacy applications installed under protected di
 The patch archives `cd_width`, `cd_height`, `cd_aspect` and `cd_full`. The aspect values are 0 for Automatic, 1 for 4:3, 2 for 16:9 and 3 for 16:10. `cd_video_saved` activates the saved texture and fog settings in `cd_opt0` through `cd_opt4`. The renderer uses the custom video mode. Explicit command-line overrides have priority at startup.
 
 If an old setting returns, check shortcut arguments and remove conflicting display overrides from a backed-up copy of your own startup script. Confirm that the game can write its configuration, apply the new mode, exit normally and reopen the same client.
+
+## Gamepad controls
+
+Version 1.7.0 adds **Options → Controls → Gamepad** to all four clients. Choose a controller slot and a layout, then open **Button guide** to see the current assignments. Leave **Button icons** on **Automatic** to follow the active device. Each client saves its own preferences. See the [controller guide](CONTROLLERS.md) for the full settings list and input behavior.
 
 ## Campaign controls
 

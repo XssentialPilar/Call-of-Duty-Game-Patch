@@ -13,6 +13,28 @@ if '--icons' in sys.argv:
  subprocess.run(['pwsh.exe','-NoProfile','-NonInteractive','-File','ModeIcons.ps1'],check=True)
  sys.exit(0)
 expected=json.loads(Path('../renderer/pruebas.json').read_text())['sha']
+controller=patch/'CoDGamepad.dll'
+payload=controller.read_bytes()
+if not 0<len(payload)<=32*1024*1024:
+ raise ValueError('CoDGamepad.dll outside the installer file-size limit')
+with pefile.PE(data=payload) as module:
+ if (module.FILE_HEADER.Machine!=0x14c or module.OPTIONAL_HEADER.Magic!=0x10b
+     or not module.FILE_HEADER.Characteristics&0x2000):
+  raise ValueError('CoDGamepad.dll must be a PE32 x86 DLL')
+ exports={s.name for s in module.DIRECTORY_ENTRY_EXPORT.symbols if s.address and not s.forwarder}
+ if not {b'CodPadRead',b'CodPadClose',b'CodPadVersion'}<=exports:
+  raise ValueError('Missing controller ABI exports')
+ resources=next(e for e in module.DIRECTORY_ENTRY_RESOURCE.entries if e.id==10)
+ for resource_id,notice in ((101,None),(102,'SDL-LICENSE.txt'),(103,'DB-LICENSE.txt')):
+  item=next(e for e in resources.directory.entries if e.id==resource_id)
+  r=item.directory.entries[0].data.struct
+  blob=module.get_data(r.OffsetToData,r.Size)
+  if not blob or (notice and blob!=(patch.parent/'devices'/notice).read_bytes()):
+   raise ValueError(f'Controller mapping or license resource mismatch ({resource_id})')
+ for section in ('DIRECTORY_ENTRY_IMPORT','DIRECTORY_ENTRY_DELAY_IMPORT'):
+  for lib in getattr(module,section,()):
+   if lib.dll.lower().startswith((b'sdl',b'libgcc',b'libwinpthread',b'libc++',b'libstdc++')):
+    raise ValueError('Controller dependency must be statically linked: '+lib.dll.decode('ascii'))
 for p in (base/'main').glob('*.pk3'):
  with zipfile.ZipFile(p) as z:
   if 'levelshots/deadscreen/american.jpg' in z.namelist():
@@ -51,10 +73,23 @@ for i,d in enumerate(['main','uo']):
      if src==u or info.filename.startswith('fonts/') or info.filename=='ui/hud.menu':
       out.writestr(info,src.read(info))
   path=Path('uo.pk3')
- with zipfile.ZipFile(path) as z:assert z.testzip()==None and 'ui/pregame.menu' not in z.namelist()
+ # Admit only the alternate input caption. The mission's original
+ # click target, playerstart action, layout and localized key must survive.
+ from menus12 import get
+ from padmenus import live_prompt
+ original=get(d,'ui/pregame.menu')
+ with zipfile.ZipFile(path) as z:
+  assert z.testzip() is None
+  menu=z.read('ui/pregame.menu').decode('latin1')
+  assert original and menu==live_prompt(original,True)
+  assert menu.count('uiScript playerstart')==original.count('uiScript playerstart')==1
+  assert menu.count('@MENU_CLICK_TO_START_THE_MISSION')==1
+  assert menu.count('cvar "cd_padAccept"')==1
  pk.append(digest(path.read_bytes()))
  res.append(f'{110+i} RCDATA "{path.as_posix()}"')
 gen+='static const BYTE pk[2][32]={'+','.join(pk)+'};\n'
+res.append(f'112 RCDATA "{controller.as_posix()}"')
+gen+=f'static const BYTE padHash[32]={digest(payload)};\nstatic const DWORD padSize={len(payload)};\n'
 gen+='#include "translations.h"\n'
 Path('data.h').write_text(gen,encoding='utf8')
 manifest=Path('setup.manifest').read_text()
@@ -67,7 +102,13 @@ for test in [True,False]:
  out='test.exe' if test else 'Call_of_Duty_Game_Patch_Setup.exe'
  run(['i686-w64-mingw32-clang++','-DTEST' if test else '-DNDEBUG','-Os','-march=i686','-mno-sse','-ffreestanding','-fno-exceptions','-fno-rtti','-fno-stack-protector','-mno-stack-arg-probe','-Wall','-Wextra','-nostdlib','-s','-Wl,--subsystem,windows:5.01','-Wl,--major-os-version=5','-Wl,--minor-os-version=1','-Wl,-e,_WinMainCRTStartup@0','-Xlinker','--stack=2097152,262144','setup.cpp','res.o','-lkernel32','-luser32','-lgdi32','-lshell32','-lole32','-lcomctl32','-o',out])
  pe=pefile.PE(out)
+ rc=next(e for e in pe.DIRECTORY_ENTRY_RESOURCE.entries if e.id==10)
+ entry=next(e for e in rc.directory.entries if e.id==112)
+ resource=entry.directory.entries[0].data.struct
+ if pe.get_data(resource.OffsetToData,resource.Size)!=payload:
+  raise ValueError('Controller DLL mismatch in '+out)
  h=pe.OPTIONAL_HEADER
  assert (h.MajorSubsystemVersion,h.MinorSubsystemVersion)==(5,1)
  print(out,Path(out).stat().st_size,[d.dll for d in pe.DIRECTORY_ENTRY_IMPORT])
+ pe.close()
 Path(out+'.sha256').write_text(sha(Path(out).read_bytes())+'  '+out+'\n')

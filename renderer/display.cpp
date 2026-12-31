@@ -19,10 +19,16 @@ static inline float angle(float t){
     return a;
 }
 #define API extern "C" __declspec(dllexport)
+namespace controller {static void initialize();}
 #include "video.hpp"
+#if BASE_SP
+#include "run.hpp"
+#endif
+#include "pad_native.hpp"
 // Preserve the engine's exclusive display mode and its activation path.
 // Pass system Tab directly to Windows, without queuing a gameplay key.
 API int __stdcall GameWindow(void* window,unsigned msg,unsigned wp,int lp){
+    controller::messages(I(window),msg,wp,lp);
     using Proc=int(__stdcall*)(void*,unsigned,unsigned,int);
     if((msg==0x104 || msg==0x105) && wp==9 && (lp & (1<<29)))
         return (*reinterpret_cast<Proc*>(WIN_DEFAULT))(window,msg,wp,lp);
@@ -36,9 +42,6 @@ API int __stdcall GameWindow(void* window,unsigned msg,unsigned wp,int lp){
     }
     return result;
 }
-#if BASE_SP
-#include "run.hpp"
-#endif
 using Scene=void(__cdecl*)(Ref*);
 API void __cdecl ViewScene(Ref* r){
     const auto orig=reinterpret_cast<Scene>(SCENE);
@@ -134,6 +137,22 @@ static bool named(const char* p,const char* key){
     }
     return !*p || *p=='.';
 }
+// Only sample our own button art. Other 2D materials retain their UVs.
+// Recognize only these reserved material names, including a UI prefix.
+static int promptBank(I shader){
+    auto p=materialName(shader);
+    if(!p)return false;
+    for(int i=0;i<64&&p[i];++i)if(p[i]=='@'){p+=i+1;break;}
+    if(named(p,"gfx/cdpad/cdplus"))return 2;
+    for(const char* key="gfx/cdpad/cd1btn";*key;++key,++p){
+        char c=*p;
+        if(c>='A'&&c<='Z')c+='a'-'A';
+        if(c=='\\')c='/';
+        if(c!=*key)return false;
+    }
+    return (p[0]=='0'||p[0]=='1')&&p[1]>='0'&&p[1]<=(p[0]=='0'?'9':'5')&&
+           (!p[2]||named(p+2,".tga"));
+}
 static bool solid(I shader){
     if(shader==*reinterpret_cast<const I*>(WHITE))return true;
     const char* n=materialName(shader);
@@ -182,8 +201,31 @@ API void __cdecl ViewPic(float x,float y,float w,float h,float s,float t,float u
     const auto f=hud.fit;
     auto a=hud.map({x,y,w,h});
     const auto approx=[](float x,float y){return x-y<.6f && y-x<.6f;};
-    // Virtual dimensions are reserved by the menu template in zzzz_display.
+    // Native inline images can be non-square after scaling or rounding.
+    // A reserved prompt must never sample an entire page of the atlas.
     float rw=w*640.f/d.w,rh=h*480.f/d.h;
+    if(rw>0 && rh>0 && s==0 && t==0 && u==1 && v==1){
+        if(int kind=promptBank(shader)){
+            struct Bank {unsigned edge,x,y,columns,plusX,plusY;};
+            #include "pad_banks.hpp"
+            // Native UI shaders lack mipmaps. Pick an Adobe-filtered level
+            // for the real pixel size, then align all quads at pixel edges.
+            const float side=int(a.h+.5f);
+            if(side<1)return;
+            const auto* bank=banks;
+            for(unsigned i=1;i<sizeof(banks)/sizeof(*banks);i++){
+                if(side*side<bank->edge*banks[i].edge)break;
+                bank=&banks[i];
+            }
+            const unsigned page=controller::device.model,edge=bank->edge;
+            const unsigned l=kind==2?bank->plusX:bank->x+(page%bank->columns)*edge;
+            const unsigned y0=kind==2?bank->plusY:bank->y+(page/bank->columns)*edge;
+            const float sx=kind==2?1.f/128:1.f/512,sy=sx*.5f;
+            orig(float(int(a.x+(a.w-side)*.5f+.5f)),float(int(a.y+(a.h-side)*.5f+.5f)),side,side,
+                 l*sx,y0*sy,(l+edge)*sx,(y0+edge)*sy,shader);
+            return;
+        }
+    }
     if(s==0 && t==0 && u==1 && v==1 && rw>=80 && rh>=80){
         int pieces=maskPieces(shader);
         if(pieces){
@@ -251,19 +293,71 @@ using Gradient=void(__cdecl*)(float,float,float,float,I,I,I,I,I,I,I);
 // Move the entire text run before the engine queues its shadow, icons and
 // glyphs. Neither entry point is used by the interactive menu.
 using TextRun=I(__cdecl*)(float,float,I,I,I,I,I,I,I);
+#include "pad_inline.hpp"
 API I __cdecl ViewNotice(float x,float y,I font,I scale,I colour,I text,I a,I b,I c){
     auto d=size();
     auto h=Hud::forSize(d.w,d.h);
     if(font==0 && ((x>=0 && x<=8) || x==135)){
         const bool top=x<=4 && y<150;
+        if(x==135 && text && b>0 && b<=pad::prompt::Max){
+            // Captions wrap by character count. Check the advance in
+            // the actual font before moving the already wrapped line.
+            const float room=(d.w-2*h.insetX())/h.z-x-16;
+            const int width=MeasureNotice(text,font,scale,a,b);
+            if(room>0 && width>room)
+                scale=__builtin_bit_cast(I,__builtin_bit_cast(float,scale)*((room-1)/width));
+        }
         x+=((x<=8?8-x:0)+(h.insetX()-h.fit.dx)/h.z);
         y+=(top?1:-1)*(h.insetY()-h.fit.dy)/h.z;
     }
+    // The campaign stacks bold instructions upward at a 16-unit pitch.
+    // Space the whole stack (including ordinary objective lines) so two
+    // consecutive icons at the same x never sit on each other's edges.
+#if !PAD_MP
+    if(font==4 && c==3 && scale==0x3eaaaaab && y>=80 && y<=176 && b>0 && b<=pad::prompt::Max){
+        y-=(176-y)*.25f;
+        // The caller centers the line before dispatch. Only a line wider
+        // than the safe area needs measuring again after a device change.
+        if(x<26 && text){
+            const int width=MeasureNotice(text,font,scale,a,b);
+            if(width>588){
+                scale=__builtin_bit_cast(I,__builtin_bit_cast(float,scale)*(586.f/width));
+                x=(640.f-MeasureNotice(text,font,scale,a,b))*.5f;
+            }
+        }
+    }
+#endif
     return (*reinterpret_cast<TextRun*>(NOTICES))(x,y,font,scale,colour,text,a,b,c);
 }
 API I __cdecl ViewLabel(float x,float y,I font,I scale,I colour,I text,I a,I b,I c){
-    // The script draws the match timer as a bottom-centred text run.
-    if(y>=450 && y<=480 && x>=200 && x<=440){
+    // The timer and the spectator title used to get the safe-zone delta
+    // independently of the follow hints. Keep the whole stack together.
+    bool anchor=y>=450 && y<=480 && x>=200 && x<=440;
+#if PAD_MP
+    if(!a && !b && c==3){
+        constexpr int first=EXPANSION?416:426;
+        if(font==0 && scale==0x3e555555 && x==240 &&
+           (y==first || y==first+10 || y==first+20)){
+            // Measure the actual localized text, including current binds.
+            using Measure=int(__cdecl*)(I,I,I,I,I);
+            auto measure=*reinterpret_cast<Measure*>(LABELS-8);
+            if(text && measure){
+                int width=measure(text,font,scale,0,0);
+                if(width>0 && width<=604)x=(640-width)*.5f;
+                else if(width>604 && width<=4096){
+                    scale=__builtin_bit_cast(I,__builtin_bit_cast(float,scale)*(604.f/width));
+                    x=18;
+                }
+            }
+            y=410+(y-first)*1.2f;anchor=true;
+        }else if(font==0 && scale==0x3eaaaaab && y==first-12){
+            y=396;anchor=true;
+        }else if(font==4 && scale==0x3eaaaaab && y==first+27){
+            y=453;anchor=true;
+        }
+    }
+#endif
+    if(anchor){
         auto d=size();
         auto h=Hud::forSize(d.w,d.h);
         y+=(h.fit.dy-h.insetY())/h.z;

@@ -64,6 +64,9 @@ for edition,(sha,screen,table,scene,pic,grad,rot,calls) in builds.items():
    check(len(rows)<=129,'number of draws')
   check(cpu.reg_read(UC_X86_REG_ESP)==sp+4,'stack')
   return rows
+ for name in ('MeasureLabel','DrawLabel','MeasureNotice','DrawNotice'):
+  location=m['locs'][name]
+  check(struct.unpack_from('<I',exe,location)[0]==m['graphics'][name],(edition,name))
  for ip in calls:
   check(ip+5+struct.unpack('<i',cpu.mem_read(ip+1,4))[0]==m['graphics']['ViewPic'],'font')
  count=0
@@ -71,6 +74,40 @@ for edition,(sha,screen,table,scene,pic,grad,rot,calls) in builds.items():
   cpu.mem_write(screen,struct.pack('<ii',w,h))
   scale=min(w/640,h/480)
   dx=(w-640*scale)*.5;dy=(h-480*scale)*.5
+  # Exercise UI bank selection in the linked x86 clients at their real
+  # pixel sizes. Include a similar-looking unrelated material as control.
+  registry=struct.unpack('<I',cpu.mem_read(pic+0x3c,4))[0]
+  saved=bytes(cpu.mem_read(registry,12))
+  cpu.mem_write(registry,struct.pack('<3I',2,0,ref+512))
+  for symbol in (b'gfx/cdpad/cd1btn00', b'ui@GFX/CDPAD/CD1BTN15.tga', b'gfx/cdpad/cdplus', b'gfx/cdpad/cd1btn16'):
+   cpu.mem_write(ref+512,symbol+b'\0')
+   for extent in (14,18,22,26):
+    args=struct.pack('<8fI',250*w/640,162*h/480,extent*w/640,extent*h/480,0,0,1,1,1)
+    result,=call(1,args)
+    rx,ry,rw,rh,l,t,u,v,shader=struct.unpack('<8fI',result)
+    check(shader==1 and abs(rx+rw/2-(dx+(250+extent/2)*scale))<=.51,'horizontal button centre')
+    check(abs(ry+rh/2-(dy+(162+extent/2)*scale))<=.51,'vertical button centre')
+    near(rw,rh)
+    if symbol.endswith(b'16'):
+     check((l,t,u,v)==(0,0,1,1),'unrelated icon')
+    else:
+     check(rw==int(extent*scale+.5),'pixel alignment')
+     cell=min((16,20,24,28,32,48,64,128),key=lambda n:abs(math.log(rw/n)))
+     size=128 if symbol.endswith(b'plus') else 512
+     near((u-l)*size,cell);near((v-t)*size*2,cell)
+     check(0<=l<u<=1 and 0<=t<v<=1,'UV bounds')
+    count+=1
+  # Some native text styles round advances separately from the glyph
+  # height. A rectangular submit must still select a single square cell.
+  cpu.mem_write(ref+512,b'gfx/cdpad/cd1btn02\0')
+  for ew,eh in ((19,18),(48,48)):
+   args=struct.pack('<8fI',250*w/640,162*h/480,ew*w/640,eh*h/480,0,0,1,1,1)
+   result,=call(1,args)
+   rx,ry,rw,rh,l,t,u,v,shader=struct.unpack('<8fI',result)
+   check(shader==1 and rw==rh and 0<u-l<=.25 and 0<v-t<=.125,'inline atlas guard')
+   check(abs(rx+rw/2-(dx+(250+ew/2)*scale))<=.51,'inline centering')
+   count+=1
+  cpu.mem_write(registry,saved)
   # Check the physical edge inset independently of the fitted menu canvas.
   left=.04*w-8*scale
   right=w-640*scale-left
@@ -107,6 +144,29 @@ for edition,(sha,screen,table,scene,pic,grad,rot,calls) in builds.items():
    a,b=struct.unpack('<ff',args[:8])
    near(dx+a*scale,tx);near(dy+b*scale,ty)
    count+=1
+  # The real follow layout reserves room for up to three lines, then
+  # a title and timer. A nearby unrelated label retains its position.
+  if 'MP' in edition:
+   first=416 if 'UO' in edition else 426
+   cpu.mem_write(ptr-16,struct.pack('<I',end-128))
+   cpu.mem_write(end-128,b'\xb8'+struct.pack('<I',220)+b'\xc3')
+   for x,y,font,fs,tx,ty in [
+     (240,first,0,0x3e555555,210,410),
+     (240,first+10,0,0x3e555555,210,422),
+     (240,first+20,0,0x3e555555,210,434),
+     (150,first-12,0,0x3eaaaaab,150,396),
+     (250,first+27,4,0x3eaaaaab,250,453),
+     (240,first,0,0x3e555556,240,None)]:
+    tail=struct.pack('<7I',font,fs,0,ref,0,0,3)
+    cpu.mem_write(sp,struct.pack('<Iff',end-4,x,y)+tail)
+    cpu.reg_write(UC_X86_REG_ESP,sp)
+    cpu.emu_start(m['graphics']['ViewLabel'],end,count=1500)
+    check(cpu.reg_read(UC_X86_REG_EIP)==end,'spectator')
+    args=cpu.mem_read(cpu.reg_read(UC_X86_REG_ESP)+4,36)
+    check(args[8:]==tail,'spectator arguments')
+    a,b=struct.unpack('<ff',args[:8])
+    near(a,tx);near(dy+b*scale,dy+y*scale if ty is None else bottom+ty*scale)
+    count+=1
   points=[55,380,100,425,55,470,10,425]
   cpu.mem_write(ref,struct.pack('<8f',*[n*(h/480 if j%2 else w/640) for j,n in enumerate(points)]))
   xy,=call(4,struct.pack('<3I',ref,ref+32,5))
@@ -115,13 +175,16 @@ for edition,(sha,screen,table,scene,pic,grad,rot,calls) in builds.items():
   ip=glyph[edition][0]
   entry=ip+5+struct.unpack('<i',cpu.mem_read(ip+1,4))[0]
   check(entry==m['graphics']['ViewGlyph'],'glyph link')
-  for x,y,gw,gh in [(385,215,18,23),(.375,2.125,1.5,9.25),(503.5,7,27.125,12),(-.25,440.125,10,10),(2048+570,444.625,9,11)]:
+  for x,y,gw,gh in [(385,215,18,23),(.375,2.125,1.5,9.25),(503.5,7,27.125,12),(-.25,440.125,10,10),(2048+570,444.625,9,11),
+                    (1024+140,442,11,14),(1024+205.5,442,9,12),(1024+206,442,8,13),
+                    (1024+350,442,10,13),(1024+610,442,10,13)]:
    cpu.mem_write(ref,struct.pack('<4f',x,y,gw,gh))
    cpu.mem_write(sp,struct.pack('<5I',end,ref,ref+4,ref+8,ref+12))
    cpu.reg_write(UC_X86_REG_ESP,sp)
    cpu.emu_start(entry,end,count=1200)
    got=struct.unpack('<4f',cpu.mem_read(ref,16))
    px,py=(right+(x-2048)*scale,bottom+y*scale) if x>=2048 else (dx+x*scale,dy+y*scale)
+   if 1024<=x<1664:px,py=left+(x-1024)*scale,bottom+y*scale
    for value,target in zip(got,[px,py,gw*scale,gh*scale]):near(value,target)
    near(got[2]/got[3],gw/gh)
    count+=1

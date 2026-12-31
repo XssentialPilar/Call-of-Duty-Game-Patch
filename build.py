@@ -32,6 +32,7 @@ def run(script, *params):
     subprocess.run([sys.executable, "-B", script.name, *params], cwd=script.parent, check=True)
 
 run(installer/"package.py", "--icons")
+run(renderer/"devices"/"build.py")
 run(renderer/"compilar.py")
 run(renderer/"verificar.py")
 run(renderer/"window_test.py")
@@ -40,8 +41,13 @@ for binary in (renderer/"obj").glob("CoD*/CoD*.exe"):
 subprocess.run(["i686-w64-mingw32-clang++", "-std=c++17", "-static", "prueba_modos.cpp",
                 "-o", "obj/modes.exe"], cwd=renderer, check=True)
 subprocess.run([renderer/"obj/modes.exe"], check=True)
+subprocess.run(["i686-w64-mingw32-clang++", "-std=c++17", "-static", "-O2", "test_pad.cpp",
+                "-o", "obj/test_pad.exe"], cwd=renderer, check=True)
+subprocess.run([renderer/"obj/test_pad.exe"], check=True)
 run(renderer/"capas.py")
 run(renderer/"menus12.py")
+run(renderer/"verify_padmenus.py")
+run(renderer/"test_prompt_formats.py",str(game))
 run(installer/"package.py")
 run(installer/"test.py")
 for name in ("Call_of_Duty_Game_Patch_Setup.exe", "Call_of_Duty_Game_Patch_Setup.exe.sha256"):

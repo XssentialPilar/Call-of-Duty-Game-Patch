@@ -2,53 +2,43 @@
 
 # Call of Duty Game Patch
 
-A Windows community patch for **Call of Duty (2003) 1.5** and **United Offensive 1.51**. Play at your desktop resolution, keep the original proportions of menus and text, and move the HUD closer to the screen edges on wide displays.
+Play **Call of Duty (2003) 1.5** and **United Offensive 1.51** on Windows at your desktop resolution. The patch keeps menus and the HUD in proportion, remembers your settings and adds optional gamepad controls to campaign and multiplayer.
 
-**[Download v1.6.0](https://github.com/XssentialPilar/Call-of-Duty-Game-Patch/releases/tag/v1.6.0)** · [Installation and recovery](docs/INSTALL.md) · [Screenshot gallery](docs/GALLERY.md) · [Build from source](docs/BUILD.md)
+**[Download 1.7.0 for Windows](https://github.com/XssentialPilar/Call-of-Duty-Game-Patch/releases/download/v1.7.0/Call_of_Duty_Game_Patch_Setup.exe)** · [SHA-256](https://github.com/XssentialPilar/Call-of-Duty-Game-Patch/releases/download/v1.7.0/Call_of_Duty_Game_Patch_Setup.exe.sha256) · [Release notes](https://github.com/XssentialPilar/Call-of-Duty-Game-Patch/releases/tag/v1.7.0) · [Screenshot gallery](docs/GALLERY.md)
 
-![United Offensive campaign with the compass and status display aligned to the lower corners](docs/images/campaign.jpg)
+## What the patch includes
 
-## What changes
-
-| Area | Behavior |
+| Feature | In the game |
 | --- | --- |
-| Movement | Hold or toggle running in the original campaign. Assign keys under **Options → Controls → Move**. |
-| Sound | Retains the requested sound provider and sample rate across restarts. |
-| Fullscreen | Keeps exclusive mode and releases focus on task switches. Live Alt+Tab verification is pending. |
-| Game icons | SP and MP badges distinguish each client. United Offensive has two stars. |
-| Gameplay | Full-screen scenes retain the original vertical field of view on wide displays. Narrower displays retain horizontal coverage. |
-| Interface | Uniform scaling preserves text and artwork. The compass and status panels use a relative safe area. |
-| Video settings | Choose Automatic, 4:3, 16:9 or 16:10. The largest matching mode comes first. The game remembers applied settings per client. |
-| Movies | The widescreen background clear leaves the movie frame visible. Original framing is preserved. |
-| Languages | The installer has 12 languages. The game selector checks for locally installed language archives. |
-| Installation | Original executable names stay in place. Verified originals are stored under `backup-og-exe`. |
+| Widescreen and ultrawide | See more of the scene horizontally on wide displays while keeping the original vertical view. Menus, the compass and the status panels retain their proportions. |
+| Video and movies | Match the desktop automatically or choose 4:3, 16:9 or 16:10. Browse resolutions from largest to smallest. Movies keep their original framing. |
+| Keyboard and gamepad | Keep existing bindings or play with a controller. The original campaign also offers separate keys for holding or toggling Run. |
+| Sound and preferences | Each client remembers its applied video settings, requested sound provider, sample rate and controller preferences. |
+| Languages and shortcuts | Setup offers 12 languages. The game lists installed language packs. Separate SP and MP icons identify the four clients. |
+| Installation and recovery | Keep your usual shortcuts. Setup checks the executables, saves verified originals and can restore them from the same installer. |
 
-## Quick start
+## New in 1.7.0
 
-1. Close the game and download `Call_of_Duty_Game_Patch_Setup.exe` from the release. The GitHub source archives are for developers.
-2. Run the installer and select the folder containing the game executables. Check the detection line. A `+` marks a supported installation or upgrade.
-3. Choose **Install Patch** and confirm the folder. Launch the game through its usual shortcut.
-4. In **Options → System → Graphics**, select **Aspect ratio**, then **Video mode**. Apply the change and confirm the video restart.
+Open **Options → Controls → Gamepad** to choose **Default**, **Tactical** or **Left-handed**. The button guide shows the actions available in your current game and mode. In the default layout, use the shoulder buttons to cycle through weapons and grenades. Tap X on Xbox or Square on PlayStation to reload. Hold the same button to interact or swap weapons.
 
-To undo the installation, run the same installer again and select **Restore originals**. Keep the backup folder and the archive backup records together with the game.
+Supported hints can switch between keyboard labels and controller icons while they are on screen. Automatic detection selects the artwork, and you can choose from **17 icon profiles** if an adapter reports a different model. If a remapper keeps bringing back keyboard labels, choose **Always show icons**.
 
-| Installer | In-game settings |
-| --- | --- |
-| [![Installer with four supported executables](docs/images/setup.png)](docs/images/setup.png) | [![Graphics menu showing Automatic and 1920 × 1200](docs/images/graphics.jpg)](docs/images/graphics.jpg) |
+[See the new training prompts](docs/images/training-ps3.jpg) · [Controller guide and button layouts](docs/CONTROLLERS.md) · [Display, sound and keyboard settings](docs/SETTINGS.md)
+
+## Install or upgrade
+
+1. Close the game. Download the [installer](https://github.com/XssentialPilar/Call-of-Duty-Game-Patch/releases/download/v1.7.0/Call_of_Duty_Game_Patch_Setup.exe) and [checksum](https://github.com/XssentialPilar/Call-of-Duty-Game-Patch/releases/download/v1.7.0/Call_of_Duty_Game_Patch_Setup.exe.sha256) to the same folder. [Verify the download](docs/INSTALL.md#before-installation).
+2. Run **Call_of_Duty_Game_Patch_Setup.exe**. Select the game folder containing the executables. A `+` marks each client eligible for installation or upgrade.
+3. Choose **Install Patch** and launch the game from its usual shortcut. Under **Options → System → Graphics**, choose **Aspect ratio**, then **Video mode**. Apply and confirm the restart.
+
+Keep `backup-og-exe` and the recovery records beside the installed archives. To undo the patch, close the game, reopen the installer and choose **Restore originals**. See [installation and recovery](docs/INSTALL.md) for repairs and upgrades.
 
 ## Compatibility
 
-The installer recognizes specific Windows x86 builds of `CoDSP.exe`, `CoDMP.exe`, `CoDUOSP.exe` and `CoDUOMP.exe`. One supported executable and its game data directory are sufficient for detection. The [compatibility table](docs/INSTALL.md#supported-originals) lists the exact original hashes. Storefront and version labels alone cannot establish compatibility.
+Setup recognizes specific Windows x86 builds of `CoDSP.exe`, `CoDMP.exe`, `CoDUOSP.exe` and `CoDUOMP.exe`. You can install the patch with any supported subset and its required game data. Check the [original file hashes](docs/INSTALL.md#supported-originals) if setup shows `[?]`.
 
-The display changes cover all four clients. The new running controls apply only to the original CoDSP campaign. It does not add split-screen multiplayer. Online server compatibility has not been tested. The installer targets Windows XP as its minimum subsystem version. Runtime testing took place on a modern Windows system. High-resolution enumeration through 16K was tested with simulated modes.
+Each client uses one active controller at a time. This release does not include split-screen play or [vibration](docs/VIBRATION.md). Device recognition depends on Windows, the driver and any adapter in use. Exclusive fullscreen focus changes have been tested in simulation. Live Alt+Tab behavior still needs confirmation.
 
-## Documentation
+[Build and tests](docs/BUILD.md) · [Architecture and recovery files](docs/ARCHITECTURE.md) · [Version history](CHANGELOG.md)
 
-- [Installation, upgrade and troubleshooting](docs/INSTALL.md)
-- [Display settings, language selection and persistence](docs/SETTINGS.md)
-- [Screenshots and visual checks](docs/GALLERY.md)
-- [Build requirements and test procedure](docs/BUILD.md)
-- [Renderer, package format and rollback](docs/ARCHITECTURE.md)
-- [Release notes](CHANGELOG.md)
-
-This is an independent community project. A separately installed copy of the game is required. Game names, artwork and other original assets belong to their respective owners. This repository contains patch source and documentation. Game executables, original game archives, personal profiles and saved games are excluded.
+This independent community project requires a separately installed copy of the game. Game names, artwork and original assets belong to their respective owners. The repository excludes game executables, original game archives, profiles and saved games.

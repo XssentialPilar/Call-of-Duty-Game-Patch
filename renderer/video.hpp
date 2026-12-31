@@ -11,8 +11,8 @@ static int value(Str k,int flags=0){return reinterpret_cast<Get>(CVGET)(k,"0",fl
 static void uiEvent(int event,int first,int second){
  int vm=*reinterpret_cast<volatile int*>(UI_VM);
  if(!vm)return;
- asm volatile("pushl %3; pushl %2; pushl %1; call *%4; addl $12, %%esp"
-    :"+a"(vm):"r"(event),"r"(first),"r"(second),"r"(UI_DISPATCH):"memory","cc","ecx","edx");
+ asm volatile("pushl %3; pushl %2; pushl %1; movl %4, %%ecx; call *%%ecx; addl $12, %%esp"
+    :"+a"(vm):"ir"(event),"ir"(first),"ir"(second),"i"(UI_DISPATCH):"memory","cc","ecx","edx");
 }
 #if BASE_SP
 static bool runKey(int key);
@@ -207,6 +207,7 @@ API void __cdecl DisplayStart(int arg){
  cmd("cd_keep",keepSettings);cmd("cd_sound_open",soundOpen);
  cmd("cd_sound_apply",soundApply);cmd("cd_forget",forgetSettings);
  restoreSound();
+ controller::initialize();
 #if EXPANSION
  set("win_allowalttab","1");
 #endif

@@ -6,6 +6,11 @@
 | --- | --- |
 | `src/aspect.hpp` | Uniform menu transforms and horizontal or vertical viewport expansion |
 | `src/hud.hpp` | Placement of HUD groups relative to screen edges |
+| `src/pad.hpp` and `src/pad_prompt.hpp` | Input mapping, tap and hold timing, layout selection and button markers |
+| `renderer/devices/` | Shared x86 controller module with static SDL and Windows controller mappings |
+| `renderer/pad_native.hpp` and `renderer/pad_inline.hpp` | Client input callbacks, localization, prompt measurement and rendering |
+| `renderer/padmenus.py`, `pad_end.py` and `pad_icons.py` | Gamepad settings, button guides, campaign prompts and packed icons |
+| `renderer/pad_strings.py` and `renderer/pad_tutorial.py` | Localized button instructions in each supported game encoding |
 | `renderer/display.cpp` | Scene, image, text, gradient and movie rendering adapters |
 | `renderer/video.hpp` | Display enumeration, saved options and language archive detection |
 | `renderer/ediciones.py` | Supported executable fingerprints and per-build renderer layouts |
@@ -42,18 +47,26 @@ The graphics menu edits temporary variables. `cd_open` copies saved values into 
 
 On startup the adapter reads the desktop mode, rebuilds the candidate list and selects a valid entry. It sets the custom video variables and replays saved options. The memory budget scales with the larger of the desktop and selected pixel counts. Its automatic contribution is capped at 768 MiB. Explicit startup arguments run afterward. See [display settings](SETTINGS.md) for configuration names.
 
+## Gamepad input and prompts
+
+Each patched client looks for [CoDGamepad.dll](../renderer/devices/README.md) beside its own executable. The module exposes up to four device slots. One active device supplies input at a time. If the module fails to load or initialize, the client tries system XInput. An empty slot leaves the current provider in place.
+
+The renderer resolves action markers into button images using the active layout and icon profile. Text measurement and drawing share the same icon sequence. The game still supplies font metrics, shadows and fading. See [controller settings](CONTROLLERS.md) for layout and device selection.
+
 ## Package and recovery model
 
-The builder compares each recognized original with the corresponding locally generated client. Each difference record contains a byte offset, a length and replacement bytes. The installer starts with a verified original, applies the records within the expected output size and checks the resulting SHA-256 digest. Its resources also include the two interface packages and installer artwork.
+The builder compares each recognized original with the corresponding locally generated client. Each difference record contains a byte offset, a length and replacement bytes. The installer starts with a verified original, applies the records within the expected output size and checks the resulting SHA-256 digest. Its resources also include the two interface packages, the shared controller DLL and installer artwork.
 
 The installer stages new files alongside their targets and checks them before publication. Originals move into `backup-og-exe`. A prior patch upgrade first checks the existing original against its expected digest. A conflicting destination blocks the migration.
 
 Each interface recovery record contains an existence byte, the installed archive digest, the original archive digest and any original data. This distinguishes a missing original archive from one that happened to be empty. During restoration the current file must still match the installed digest.
 
+The controller module has a separate ownership record in `backup-og-exe/CoDGamepad.dll.state`. It records the SHA-256 digest of an ownership byte followed by the expected DLL hash. Restore keeps a matching preexisting DLL and removes a matching installer-owned copy after restoring the clients. A mixed installation must upgrade earlier controller clients before removing shared files.
+
 The commit loop tracks moves and publications in memory. If a file operation fails, the installer walks the completed jobs in reverse order. This supports rollback for handled failures. It cannot guarantee recovery after power loss or forced termination. Preserve leftover staging files and consult [recovery guidance](INSTALL.md#troubleshooting).
 
 ## Distribution boundary
 
-Source builds require local game files. The repository excludes full client binaries, stock archives, generated difference records, private working copies, profiles and logs. The release provides the installer and its checksum separately. The installer contains derived interface resources and executable changes for the recognized versions.
+Source builds require local game files. The repository excludes full client binaries, stock archives, generated difference records, private working copies, profiles and logs. The build writes the installer and its checksum separately. The installer contains derived interface resources and executable changes for the recognized versions.
 
 [Build and validation](BUILD.md) · [Project overview](../README.md)

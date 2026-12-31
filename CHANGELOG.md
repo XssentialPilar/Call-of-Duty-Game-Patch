@@ -1,5 +1,22 @@
 # Release notes
 
+## 1.7.0 · Gamepad controls and button prompts
+
+**Windows x86 · Call of Duty (2003) 1.5 and United Offensive 1.51**
+
+[Download 1.7.0](https://github.com/XssentialPilar/Call-of-Duty-Game-Patch/releases/tag/v1.7.0) · [Training screenshot](docs/images/training-ps3.jpg)
+
+This release brings controller support to both games. It includes the previous widescreen, HUD, movie playback, campaign running and sound updates.
+
+- Adds **Options → Controls → Gamepad** in both games, with a button guide and Default, Tactical and Left-handed layouts.
+- Follows the active controller across up to four device slots. The guide and supported gameplay prompts use one of 17 icon profiles, with a manual selection for adapters that report a different model.
+- Uses both shoulder buttons to move through weapons and grenades. The top face button also advances through the inventory. Tap the left face button to reload or hold it to use an object or swap weapons.
+- Updates training cues and stance hints while they are on screen, even when a controller connects mid-instruction. The Spanish obstacle course distinguishes tapping to crouch from holding to go prone.
+- Adds **Always show icons** for controllers that send keyboard or mouse events through a remapper. Automatic switching remains the default. Keyboard and mouse bindings stay in place.
+- Installs one shared `CoDGamepad.dll` for all supported clients. Recognized earlier controller builds can be upgraded with their existing recovery records.
+
+[Installation and recovery](docs/INSTALL.md) · [Controller guide](docs/CONTROLLERS.md) · [Build and tests](docs/BUILD.md)
+
 ## 1.6.0 · Call of Duty Game Patch
 
 **Windows · Call of Duty (2003) 1.5 and United Offensive 1.51**

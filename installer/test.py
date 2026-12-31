@@ -6,11 +6,18 @@ sys.path.insert(0,str(Path('../renderer').resolve()))
 from compilar import stock as original
 patch=Path('../renderer/Juego')
 files=['CoDSP.exe','CoDMP.exe','CoDUOSP.exe','CoDUOMP.exe']
+controller='CoDGamepad.dll'
+ownership=Path('backup-og-exe')/(controller+'.state')
 def run(case,undo=False,success=True):
  p=subprocess.run([str(Path('test.exe').resolve())],env=dict(os.environ,COD1_CASE=str(case),COD1_OP='undo' if undo else 'install'),timeout=25)
  assert p.returncode==(0 if success else 1),(case,p.returncode,undo)
 def dig(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def state(root):return {str(p.relative_to(root)):dig(p) for p in root.rglob('*') if p.is_file()}
+controller_digest=dig(patch/controller)
+def check_controller(root,preexisting=False):
+ assert dig(root/controller)==controller_digest
+ tag=hashlib.sha256(bytes([preexisting])+bytes.fromhex(controller_digest)).digest()
+ assert (root/ownership).read_bytes()==tag
 # The expansion must also work when installed without the base patch.
 for folder in ['main','uo']:
  with zipfile.ZipFile(patch/folder/'zzzz_display.pk3') as z:
@@ -56,6 +63,7 @@ for bits in range(1,16):
    elif bits not in (1,2,4,8):(root/name).write_bytes(b'unknown')
   old=state(root)
   run(root)
+  check_controller(root)
   for i,name in enumerate(files):
    if bits&(1<<i):
     sub='main' if i<2 else 'uo'
@@ -83,6 +91,123 @@ with tempfile.TemporaryDirectory() as tmp:
  (root/'main/zzzz_display.pk3').write_bytes(b'user edit')
  before=state(root);run(root,True,False);assert state(root)==before
  print('unknown / rollback / changed config ok')
+with tempfile.TemporaryDirectory(prefix='CoD shared ') as tmp:
+ root=Path(tmp)
+ (root/'main').mkdir()
+ shutil.copyfile(original(files[0]),root/files[0])
+ dll,meta=root/controller,root/ownership
+ fresh=state(root)
+ for collision in [dll,root/(controller+'.cod1-new'),root/(controller+'.cod1-hold'),meta]:
+  collision.parent.mkdir(exist_ok=True)
+  collision.write_bytes(b'not owned by the installer')
+  before=state(root)
+  run(root,False,False)
+  assert state(root)==before
+  collision.unlink()
+ meta.parent.rmdir()
+ dll.mkdir()
+ run(root,False,False)
+ assert dll.is_dir() and state(root)==fresh
+ dll.rmdir()
+ shutil.copyfile(patch/controller,dll)
+ before=state(root)
+ run(root)
+ check_controller(root,True)
+ run(root,True)
+ assert state(root)==before
+ run(root)
+ dll.unlink()
+ run(root)
+ check_controller(root)
+ run(root,True)
+ assert state(root)==fresh
+ run(root)
+ check_controller(root)
+ installed=state(root)
+ with dll.open('rb') as lock:
+  run(root,True,False)
+ assert state(root)==installed
+ for changed in (dll,meta):
+  raw=changed.read_bytes()
+  changed.write_bytes(raw[:-1]+bytes([raw[-1]^1]))
+  before=state(root)
+  run(root,True,False)
+  assert state(root)==before
+  changed.write_bytes(raw)
+ dll.unlink()
+ run(root)
+ assert state(root)==installed
+ dll.unlink()
+ run(root,True)
+ assert state(root)==fresh
+ print('controller collisions, ownership, locks, integrity, repair and removal ok')
+with tempfile.TemporaryDirectory(prefix='CoD incremental ') as tmp:
+ root=Path(tmp)
+ for i,name in enumerate(files):
+  (root/('main' if i<2 else 'uo')).mkdir(exist_ok=True)
+  shutil.copyfile(original(name),root/name)
+  run(root)
+  check_controller(root)
+  for added in files[:i+1]:
+   assert dig(root/added)==dig(patch/added)
+ run(root,True)
+ assert state(root)=={name:dig(original(name)) for name in files}
+ print('one shared controller library for incremental SP, MP and UO installs ok')
+# If the original game directory contains an earlier gamepad build,
+# exercise an in-place update, a mixed build and an invalid ownership tag.
+# Create all backups and ownership metadata in a disposable fixture.
+import re
+source=Path(os.environ['COD1_GAME_ROOT'])
+history=Path('legacy.h').read_text()
+old_hashes={f:set() for f in files}
+versions=re.search(r'padHistory\[\]\)\[32\]\s*=\s*\{([^}]+)\}',history)[1].split(',')
+assert {'firstPad','secondPad','thirdPad'} <= set(versions)
+for version in versions:
+ rows=history.split(version+'[4][32]={',1)[1].split('};',1)[0]
+ hashes=[bytes(map(int,row.split(','))).hex() for row in re.findall(r'\{([0-9,]+)\}',rows)]
+ assert len(hashes)==4 and all(len(h)==64 for h in hashes)
+ for f,h in zip(files,hashes):old_hashes[f].add(h)
+assert len(set.union(*old_hashes.values()))==len(files)*len(versions)
+upgradable=[f for f in files if (source/f).is_file() and dig(source/f) in old_hashes[f] and dig(source/f)!=dig(patch/f)]
+if upgradable:
+ with tempfile.TemporaryDirectory(prefix='CoD controller update ') as tmp:
+  root=Path(tmp)
+  for directory in ('main','uo'):
+   (root/directory).mkdir()
+   (root/directory/'config.cfg').write_bytes(b'// user configuration')
+  for f in files:shutil.copyfile(original(f),root/f)
+  fresh=state(root)
+  run(root)
+  current=state(root)
+  for f in upgradable:shutil.copyfile(source/f,root/f)
+  # Exercise real prior menus with synthetic ownership records, without
+  # reading user backups. Include only folders with an upgradable client.
+  for i,folder in enumerate(('main','uo')):
+   if not set(files[2*i:2*i+2]).intersection(upgradable):continue
+   archive=Path(folder)/'zzzz_display.pk3'
+   if not (source/archive).is_file():continue
+   shutil.copyfile(source/archive,root/archive)
+   record=root/(str(archive)+'.cod1-original')
+   old=record.read_bytes()
+   record.write_bytes(old[:1]+bytes.fromhex(dig(root/archive))+old[33:])
+  meta=root/ownership
+  tag=meta.read_bytes()
+  meta.write_bytes(b'invalid')
+  broken=state(root)
+  run(root,False,False)
+  assert state(root)==broken
+  meta.write_bytes(tag)
+  run(root)
+  assert state(root)==current
+  shutil.copyfile(source/upgradable[0],root/upgradable[0])
+  mixed=state(root)
+  run(root,True,False)
+  assert state(root)==mixed
+  run(root)
+  assert state(root)==current
+  run(root,True)
+  assert state(root)==fresh
+  print('gamepad upgrade, ownership and mixed-client restore ok:',*upgradable)
 pe=pefile.PE('Call_of_Duty_Game_Patch_Setup.exe')
 assert b'COD1_CASE'.decode().encode('utf-16le') not in Path('Call_of_Duty_Game_Patch_Setup.exe').read_bytes()
 for dll in pe.DIRECTORY_ENTRY_IMPORT:print(dll.dll,' '.join(x.name.decode() if x.name else str(x.ordinal) for x in dll.imports))

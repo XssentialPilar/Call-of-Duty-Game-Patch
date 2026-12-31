@@ -13,7 +13,9 @@ struct Hud {
     float insetY() const {return height*.04f-8*z;}
     void place(float& x,float& y,float vx,float vy) const {
         if(vy<295 || vy>535)return;
-        if(vx>900 && vx<1230){
+        // The stance panel submits one tagged coordinate per glyph. The
+        // end of a sentence can extend well beyond the parent panel.
+        if(vx>900 && vx<1024+640){
             x+=(insetX()-fit.dx)-1024*z;
         }else if(vx>2250 && vx<2730){
             x+=(fit.dx-insetX())-2048*z;

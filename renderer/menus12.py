@@ -1,5 +1,7 @@
 """Generate stock-style options for the local desktop build."""
 from compilar import root,dest,game
+import pad_end
+import padmenus
 import re,zipfile
 def clean(s):
  return '\n'.join(x.strip() for x in re.sub(r'/\*.*?\*/|//[^\r\n]*','',s,flags=re.S).splitlines() if x.strip())+'\n'
@@ -159,7 +161,23 @@ def sound_panel(s):
  }
  """+s[index:]
 def build(folder):
- menus={}
+ menus=padmenus.panels(folder)
+ # Keep the native menu scripts and placement supplied by this installation.
+ for path in ['ui/victoryscreen.menu','ui/deadscreen.menu']:
+  original=get(folder,path)
+  if original:
+   updated=pad_end.prompts(original)
+   if updated!=original:menus[path]=updated.encode('latin1')
+ targets={'ui/pregame.menu'}
+ for path in (game/folder).glob('*.pk3'):
+  if path.name.lower()=='zzzz_display.pk3':continue
+  with zipfile.ZipFile(path) as z:
+   targets.update(name for name in z.namelist() if re.fullmatch(r'ui_mp/scriptmenus/(?:[a-z]+/)?serverinfo_[a-z]+\.menu',name))
+ for path in sorted(targets):
+  original=get(folder,path)
+  if original:
+   updated=padmenus.live_prompt(original,path=='ui/pregame.menu')
+   if updated!=original:menus[path]=updated.encode('latin1')
  for path in ['ui/options_move.menu','ui/options_look.menu','ui/options_misc.menu','ui/options_shoot.menu','ui_mp/options_multi.menu','ui_mp/options_shoot.menu']:
   s=get(folder,path)
   if not s:continue
@@ -180,6 +198,7 @@ def build(folder):
   if not s:continue
   if f.endswith('/options.menu'):
    s=re.sub(r'(?i)(onClose\s*\{)',r'\1 exec "cd_keep"; ',addoptions(s),count=1)
+   s=padmenus.insert(s,f)
   elif f.endswith('/vid_restart.menu'):s=re.sub(r'exec\s+"setfromcvar r_mode\s+ui_r_mode";','exec "cd_apply";',s,flags=re.I)
   else:s=graphics(s)
   menus[f]=s.encode('latin1')

@@ -4,6 +4,7 @@ import subprocess,hashlib,struct,json,shutil,pefile
 from ediciones import builds,names,glyph,color,quad,text_sites
 root=Path(__file__).resolve().parent
 import os
+import pad_editions
 game=Path(os.environ['COD1_GAME_ROOT'])
 dest=root/'Juego'
 obj=root/'obj'
@@ -36,6 +37,7 @@ def compile_display(k,spec):
  with (here/'edition.h').open('a') as header:
   for name,value in dict(BASE_SP=int(k=="CoDSP.exe"),CVGET=get,CVSET=setter,ADDCMD=command,STARTVARS=start,EXPANSION=int('UO' in k),ENUMMODE=imports[b'EnumDisplaySettingsA'],FINDPK=imports[b'FindFirstFileA'],CLOSEPK=imports[b'FindClose']).items():
    header.write(f'#define {name} {hex(value)}u\n')
+  pad_editions.definitions(header,k,imports)
   wndsite={'CoDSP.exe':0x4fd833,'CoDMP.exe':0x4eeb23,'CoDUOSP.exe':0x502eb8,'CoDUOMP.exe':0x4f44d8}[k]
   woff=image.get_offset_from_rva(wndsite-base)
   opcode=bytes.fromhex('8b0d') if 'UO' in k else bytes([161])
@@ -54,6 +56,18 @@ def compile_display(k,spec):
   check(struct.unpack_from('<I',original,off+0x5d)[0]==count+4,'Material pointers')
   header.write('#define MATERIALS %su\n'%hex(count))
   notice,textfn,label=text_sites[k]
+  # Same four functions in all clients, one fewer export before them in MP.
+  # Keep the original addresses for delegation, including renderer restarts.
+  prompt_exports={}
+  for i,n in enumerate(('MeasureLabel','DrawLabel','MeasureNotice','DrawNotice')):
+   slot_addr=table+(0x68 if 'MP' in k else 0x70)+(0,8,12,16)[i]
+   tag=b'\xc7\x05'+struct.pack('<I',slot_addr)
+   check(original.count(tag)==1,(k,n,'text export'))
+   pos=original.index(tag)+6
+   target=struct.unpack_from('<I',original,pos)[0]
+   check(0x400000<target<0x540000,(n,target))
+   header.write(f'#define STOCK_{n} {target:#x}u\n')
+   prompt_exports[n]=pos
   header.write('#define NOTICES %su\n#define LABELS %su\n'%(hex(textfn),hex(textfn-8)))
   header.write('#define QUAD %su\n'%hex(quad[k]))
   clear,state={'CoDSP.exe':(0x41047c,0x1439260),'CoDUOSP.exe':(0x411681,0x4842100),
@@ -71,9 +85,13 @@ def compile_display(k,spec):
  check(not getattr(view,'DIRECTORY_ENTRY_IMPORT',None),'Unexpected external runtime')
  exports={e.name.decode():view.OPTIONAL_HEADER.ImageBase+e.address for e in view.DIRECTORY_ENTRY_EXPORT.symbols}
  run={'@RunInput@4'} if k=='CoDSP.exe' else set()
- check(set(exports)==set(names)|run|{"ControlKey","GameWindow@16"},exports)
+ check(set(exports)==set(names)|run|set(prompt_exports)|set(pad_editions.adapters[:len(pad_editions.sites[k])])|{"ControlKey","GameWindow@16","@PadText@8"},exports)
  sections=[s for s in view.sections if s.Name.rstrip(b'\0') in [b'.text',b'.rdata']]
  check(all(not (s.Characteristics & 0x80000000) for s in sections),'Graphics sections must be read-only')
+ # Keep zero-initialized controller state separate from read-only data and code.
+ state=[s for s in view.sections if s.Name.rstrip(b'\0') in (b'.bss',b'.data') and s.Misc_VirtualSize]
+ check(len(state)==1 and state[0].Misc_VirtualSize<=65536 and not any(state[0].get_data()),'pad state')
+ sections=sorted(sections+state,key=lambda s:s.VirtualAddress)
  data=bytearray(original)
  # Select the wrapper only for the renderer's window class.
  data[woff:woff+len(opcode)+4]=bytes([185 if 'UO' in k else 184])+struct.pack('<I',exports['GameWindow@16'])+bytes([144])*(len(opcode)-1)
@@ -91,20 +109,25 @@ def compile_display(k,spec):
  off=image.get_offset_from_rva(keysite-base)
  check(original[off-2:off+5]==bytes([0x6a,3,0xe8])+struct.pack('<i',dispatch-keysite-5),'UI key event')
  struct.pack_into('<i',data,off+1,exports['ControlKey']-keysite-5)
- if run:
-  site=0x40af99
-  off=image.get_offset_from_rva(site-base)
-  check(original[off:off+5]==b'\xe8'+struct.pack('<i',0x40a900-site-5),'campaign input')
-  struct.pack_into('<i',data,off+1,exports['@RunInput@4']-site-5)
+ pad_editions.connect(k,image,data,exports)
  header=image.sections[-1].get_file_offset()+40
  check(header+40*len(sections)<=image.sections[0].PointerToRawData and len(data)%4096==0,'PE layout')
  for s in sections:
-  raw=s.get_data()
+  raw=bytes(s.Misc_VirtualSize) if s in state else s.get_data()
+  # The linker may put a build-id page between constants and .data.
+  # Keep the linked addresses contiguous for the Windows image loader.
+  if s.Name.startswith(b'.rdata'):
+   span=state[0].VirtualAddress-s.VirtualAddress
+   check(len(raw)<=span<=len(raw)+8192,'controller state layout')
+   raw=raw.ljust(span,b'\0')
   pos=rva+s.VirtualAddress-4096
+  check(pos==((oh.SizeOfImage+4095)&~4095),(k,s.Name,hex(pos),hex(oh.SizeOfImage),len(raw)))
   check(pos>=rva and len(raw)>0,'Unexpected layout')
   length=(len(raw)+4095)&~4095
   text=s.Name.startswith(b'.text')
-  struct.pack_into('<8sIIIIIIHHI',data,header,b'.codview' if text else b'.coddata',len(raw),pos,length,len(data),0,0,0,0,0x60000020 if text else 0x40000040)
+  section=b'.codpad' if s in state else b'.codview' if text else b'.coddata'
+  flags=0xc0000040 if s in state else 0x60000020 if text else 0x40000040
+  struct.pack_into('<8sIIIIIIHHI',data,header,section,len(raw),pos,length,len(data),0,0,0,0,flags)
   header+=40
   data.extend(raw.ljust(length,b'\0'))
   oh.SizeOfImage=pos+length
@@ -145,6 +168,9 @@ def compile_display(k,spec):
   offset=original.index(item)+6
   struct.pack_into('<I',data,offset,exports[n])
   locs[n]=offset
+ for n,pos in prompt_exports.items():
+  struct.pack_into('<I',data,pos,exports[n])
+  locs[n]=pos
  for call in calls:
   offset=image.get_offset_from_rva(call-base)
   check(original[offset]==0xe8 and struct.unpack_from('<i',original,offset+1)[0]+call+5==pic,'Unexpected glyph renderer')

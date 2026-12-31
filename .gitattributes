@@ -2,3 +2,7 @@
 *.jpg binary
 *.png binary
 *.ico binary
+*.ai binary
+
+# Preserve the verbatim upstream license notices embedded in the controller DLL.
+renderer/devices/*-LICENSE.txt -whitespace

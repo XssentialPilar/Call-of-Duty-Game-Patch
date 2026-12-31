@@ -1,12 +1,18 @@
-# Display comparison and screenshots
+# Screenshot gallery
 
-The installer preview uses English and a Deluxe Edition installation with all four clients patched. The game captures use the installed Spanish localization. Open any screenshot at full size to inspect the edges and lettering.
+The installer preview uses English and a Deluxe Edition installation with four clients eligible for installation or upgrade. The game captures use the installed Spanish localization. Open any screenshot at full size to inspect the edges and lettering.
+
+## New in 1.7.0
+
+[Training with DualShock 3 prompts · 1280 × 800](images/training-ps3.jpg) · [Controller guide](CONTROLLERS.md)
+
+The large instructions and the stance hints beside the compass use the same buttons. This in-game capture uses scripted training cues in an isolated copy of the game.
 
 ## Installation
 
 [![Installer interface with an English language selector, four detected executables and installation controls](images/setup.png)](images/setup.png)
 
-A plus sign marks an eligible executable. The patch badge belongs to the installer. The preview shows four [OK] indicators because the patch is already installed. Restore originals is available in this state.
+Each plus sign marks a supported original or upgrade. After installation, setup shows [OK] for the patched clients and enables **Restore originals**. See [installation and recovery](INSTALL.md).
 
 ## Game icons and controls
 

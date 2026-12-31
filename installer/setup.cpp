@@ -34,6 +34,11 @@ struct Buf{
   CloseHandle(h);return ok;
  }
  bool match(const BYTE* hash){BYTE x[32];sha256_compute(b,n,x);return mem_eq(x,hash,32);}
+ bool matchesPriorPad(int i){
+  BYTE hash[32];sha256_compute(b,n,hash);
+  for(auto version:padHistory)if(mem_eq(hash,version[i],32))return true;
+  return false;
+ }
 };
 static bool save(S file,const BYTE* b,DWORD n){
  HANDLE h=CreateFile(file,GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
@@ -46,6 +51,7 @@ static const BYTE* data(int id,DWORD& n){
  if(!r)return nullptr;
  n=SizeofResource(app,r);return (BYTE*)LockResource(LoadResource(app,r));
 }
+static constexpr int priorPad=1<<12; // a previous client still owns the shared DLL
 static int detect(){
  if(!root[0]||lstrlen(root)>194||!plain(root,true))return 0;
  int flags=0;
@@ -54,16 +60,17 @@ static int detect(){
   if(!plain(p,true))continue;
   auto& k=builds[i];path(p,k.name);Buf a;
   if(!a.read(p))continue;
-  if((a.n==k.before&&a.match(k.old))||a.match(v15[i])||a.match(v14[i])||a.match(v13[i])||a.match(previous[i])||a.match(prior[i]))flags|=1<<i;
+  if((a.n==k.before&&a.match(k.old))||a.match(v16[i])||a.match(v15[i])||a.match(v14[i])||a.match(v13[i])||a.match(previous[i])||a.match(prior[i]))flags|=1<<i;
   else if(a.n==k.after&&a.match(k.now))flags|=16<<i;
+  else if(a.matchesPriorPad(i))flags|=priorPad|(1<<i);
   else flags|=256<<i;
  }
  return flags;
 }
 struct Entry{
  Path file,bak,tmp,hold;
- bool was,staged,moved,published,remove;
- BYTE sum[32];
+ bool was,staged,moved,published,remove,keep,verifyHeld;
+ BYTE sum[32],heldHash[32];
  bool plan(S rel,bool undo,const BYTE* before=nullptr,const BYTE* after=nullptr,bool reuse=false,bool organized=false){
   path(file,rel);lstrcpy(problem,file);
   wsprintf(bak,L"%s.cod1-original",file);
@@ -124,12 +131,64 @@ static bool extra(S rel,bool undo,int pkg,bool upgrade){
  backup.was=upgrade;
  return !exists(backup.hold)&&backup.stage(record.b,record.n);
 }
-static bool prepare(int bits,bool undo){
+static constexpr S padFile=L"CoDGamepad.dll";
+static constexpr S padState=L"backup-og-exe\\CoDGamepad.dll.state";
+static bool padMissing(){
+ Path p;path(p,padFile);
+ return !exists(p)&&GetLastError()==ERROR_FILE_NOT_FOUND;
+}
+static bool padValid(S file){
+ Buf b;return b.read(file)&&b.n==padSize&&b.match(padHash);
+}
+// The module is shared by all four clients. Record only ownership and the
+// expected hash. Never store or restore arbitrary executable content.
+static bool preparePad(bool undo,bool installed){
+ Entry& dll=jobs[count++];
+ Entry& meta=jobs[count++];
+ if(!dll.plan(padFile,false)||!meta.plan(padState,false))return false;
+ dll.bak[0]=meta.bak[0]=0; // these jobs never create a .cod1-original
+ lstrcpy(problem,dll.file);
+ if(dll.was&&!padValid(dll.file))return false;
+ BYTE record[33],tag[2][32];memcpy(record+1,padHash,32);
+ for(int owner=0;owner<2;owner++){
+  record[0]=BYTE(owner);sha256_compute(record,sizeof record,tag[owner]);
+ }
+ if(installed){
+  lstrcpy(problem,meta.file);
+  Buf old;
+  if(!old.read(meta.file)||old.n!=32)return false;
+  bool borrowed=mem_eq(old.b,tag[1],32);
+  if(!borrowed&&!mem_eq(old.b,tag[0],32))return false;
+  meta.verifyHeld=true;sha256_compute(old.b,old.n,meta.heldHash);
+  if(undo){
+   meta.remove=true;
+   // An identical copy present before setup belongs to the user.
+   if(!dll.was||borrowed)dll.keep=true;
+   else{dll.remove=dll.verifyHeld=true;memcpy(dll.heldHash,padHash,32);}
+   return true;
+  }
+  if(dll.was){meta.keep=dll.keep=true;return true;}
+  // Repairing a missing library creates a new installer-owned copy.
+  if(!borrowed)meta.keep=true;
+ }else if(meta.was||undo){lstrcpy(problem,meta.file);return false;}
+ if(dll.was)dll.keep=true;
+ else{
+  lstrcpy(problem,dll.file);
+  DWORD n=0;auto bytes=data(112,n);
+  if(!bytes||n!=padSize||!dll.stage(bytes,n)||!mem_eq(dll.sum,padHash,32))return false;
+ }
+ lstrcpy(problem,meta.file);
+ return meta.keep||meta.stage(tag[dll.was],32);
+}
+static bool prepare(int bits,bool undo,int installed,bool upgradingPad){
+ // Install before the first patched executable. Remove after restoring all
+ // executables, so a failed removal rolls back the other files too.
+ if(!undo&&!preparePad(false,installed!=0||upgradingPad))return false;
  int organized=0,legacy=0,oldLaunch=0;
  for(int i=0;i<4;i++)if(!undo&&(bits&(1<<i))){
   Path p;path(p,builds[i].name);Buf current;
   if(!current.read(p))return false;
-  if(current.match(v15[i])||current.match(v14[i])||current.match(v13[i]))organized|=1<<i;
+  if(current.matchesPriorPad(i)||current.match(v16[i])||current.match(v15[i])||current.match(v14[i])||current.match(v13[i]))organized|=1<<i;
   else if(current.match(prior[i]))oldLaunch|=1<<i;
   else if(!current.match(previous[i]))continue;
   legacy|=1<<i;
@@ -170,7 +229,7 @@ static bool prepare(int bits,bool undo){
   }
  }
  for(int i=0;i<2;i++)if(bits&(3<<(2*i))){
-  bool upgrade=(legacy&(3<<(2*i)))!=0;
+  bool upgrade=((legacy|installed)&(3<<(2*i)))!=0;
   if(!extra(i?L"uo\\zzzz_display.pk3":L"main\\zzzz_display.pk3",undo,i,upgrade))return false;
   if(oldLaunch&(3<<(2*i))){
    // Retire only the unchanged autoexec created by v1.1.
@@ -181,24 +240,31 @@ static bool prepare(int bits,bool undo){
    if(exists(meta.hold))return false;
   }
  }
- return true;
+ return !undo||preparePad(true,installed!=0);
 }
 static bool apply(int bits,bool undo){
  count=0;memset(jobs,0,sizeof jobs);problem[0]=0;
- if(!bits||bits!=((detect()>>(undo?4:0))&15))return false;
+ const int flags=detect(),installed=(flags>>4)&15;
+ const bool repair=!undo&&installed&&padMissing();
+ // In a mixed installation upgrade all known clients before removing shared files.
+ if(undo&&(flags&priorPad))return false;
+ if((!bits&&!repair)||bits!=((flags>>(undo?4:0))&15))return false;
  Path folder;path(folder,L"backup-og-exe");
  bool created=false;
  if(!undo&&!exists(folder))created=!!CreateDirectory(folder,nullptr);
  if(!plain(folder,true))return false;
- bool ok=prepare(bits,undo);
+ bool ok=prepare(bits,undo,installed,(flags&priorPad)!=0);
  for(int i=0;ok&&i<count;i++){
   Entry& e=jobs[i];lstrcpy(problem,e.file);
+  if(e.keep)continue;
   if(e.was)ok=e.moved=!!MoveFile(e.file,e.hold);
+  if(ok&&e.moved&&e.verifyHeld){Buf b;ok=b.read(e.hold)&&b.match(e.heldHash);}
   if(ok&&!e.remove){
    ok=e.published=!!MoveFile(e.tmp,e.file);
    if(ok){e.staged=false;Buf b;ok=b.read(e.file)&&b.match(e.sum);}
   }
  }
+ if(ok&&!undo){Path p;path(p,padFile);lstrcpy(problem,p);ok=padValid(p);}
  for(int i=count-1;i>=0;i--){
   Entry& e=jobs[i];
   if(!ok){
@@ -232,13 +298,15 @@ static void refresh(){
  wchar_t language[96];wsprintf(language,L"%s      ▾",t.name);SetWindowText(lang,language);
  SetWindowText(go,t.install);SetWindowText(cancel,t.cancel);SetWindowText(browse,t.browse);
  SetWindowText(restore,t.restore);SetWindowText(desc,t.desc);SetWindowText(folder,t.folder);
- EnableWindow(go,(flags&15)!=0);EnableWindow(restore,(flags&240)!=0);
+ bool repair=(flags&240)&&padMissing();
+ EnableWindow(go,(flags&15)!=0||repair);EnableWindow(restore,(flags&240)!=0&&!(flags&priorPad));
  wchar_t buf[512]={};
  if(flags&255){
   for(int i=0;i<4;i++){
    wchar_t s[80];wsprintf(s,L"%s %s     ",(flags&(1<<i))?L"+":(flags&(16<<i))?L"[OK]":(flags&(256<<i))?L"[?]":L"–",builds[i].name);
    lstrcat(buf,s);
   }
+  if(repair)lstrcat(buf,L"\n+ CoDGamepad.dll");
  }else lstrcpy(buf,t.need);
  SetWindowText(info,buf);
 }
@@ -297,7 +365,9 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
     refresh();int bits=(flags>>(undo?4:0))&15;
     wchar_t text[1024];lstrcpy(text,t.confirm);lstrcat(text,L"\n\n");lstrcat(text,root);
     for(int i=0;i<4;i++)if(bits&(1<<i)){lstrcat(text,L"\n+ ");lstrcat(text,builds[i].name);}
-    if(bits&&MessageBox(h,text,undo?t.restore:t.install,MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES){
+    bool repair=!undo&&(flags&240)&&padMissing();
+    if(!undo)lstrcat(text,L"\n+ CoDGamepad.dll");
+    if((bits||repair)&&MessageBox(h,text,undo?t.restore:t.install,MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES){
      SetCursor(LoadCursor(nullptr,IDC_WAIT));
      bool success=apply(bits,undo);refresh();
      if(success){
@@ -341,7 +411,7 @@ extern "C" void WINAPI WinMainCRTStartup(){
  RegisterClass(&wc);DWORD style=WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN;
  RECT r={0,0,740,474};AdjustWindowRect(&r,style,FALSE);
  int width=r.right-r.left,height=r.bottom-r.top;
- win=CreateWindow(wc.lpszClassName,L"Call of Duty   •   Game Patch  1.6",style,(GetSystemMetrics(0)-width)/2,(GetSystemMetrics(1)-height)/2,width,height,nullptr,nullptr,app,nullptr);
+ win=CreateWindow(wc.lpszClassName,L"Call of Duty   •   Game Patch  1.7.0",style,(GetSystemMetrics(0)-width)/2,(GetSystemMetrics(1)-height)/2,width,height,nullptr,nullptr,app,nullptr);
  font=face(15,400,L"Tahoma");bold=face(15,700,L"Tahoma");title=face(43,800,L"Georgia");
  lang=ctrl(L"BUTTON",L"",503,202,207,32,1,WS_TABSTOP,font);
  idx=1;
