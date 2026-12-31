@@ -6,6 +6,10 @@ Play **Call of Duty (2003) 1.5** and **United Offensive 1.51** on Windows at you
 
 **[Download 1.7.0 for Windows](https://github.com/XssentialPilar/Call-of-Duty-Game-Patch/releases/download/v1.7.0/Call_of_Duty_Game_Patch_Setup.exe)** · [SHA-256](https://github.com/XssentialPilar/Call-of-Duty-Game-Patch/releases/download/v1.7.0/Call_of_Duty_Game_Patch_Setup.exe.sha256) · [Release notes](https://github.com/XssentialPilar/Call-of-Duty-Game-Patch/releases/tag/v1.7.0) · [Screenshot gallery](docs/GALLERY.md)
 
+[![The squad at Brécourt Manor in a 64:27 ultrawide view, with the compass, health and ammunition visible](docs/images/brecourt-ultrawide.jpg)](https://raw.githubusercontent.com/XssentialPilar/Call-of-Duty-Game-Patch/main/docs/images/brecourt-ultrawide.jpg)
+
+*Brécourt Manor · Ultrawide · [Unedited screenshot at 16,384 × 6,912](https://raw.githubusercontent.com/XssentialPilar/Call-of-Duty-Game-Patch/main/docs/images/brecourt-ultrawide.jpg) (26.8 MiB)*
+
 ## What the patch includes
 
 Open any preview for the full, uncropped screenshot.
